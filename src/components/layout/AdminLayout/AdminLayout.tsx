@@ -23,15 +23,15 @@ import {
 import styles from './AdminLayout.module.css';
 
 const allNavItems = [
-    { label: 'Dashboard', icon: <LayoutDashboard size={20} />, href: '/admin', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Analytics & Reports', icon: <BarChart3 size={20} />, href: '/admin/analytics', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Orders', icon: <ShoppingBag size={20} />, href: '/admin/orders', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Inventory', icon: <Package size={20} />, href: '/admin/inventory', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Combos', icon: <Tag size={20} />, href: '/admin/combos', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Customers', icon: <Users size={20} />, href: '/admin/customers', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Memberships', icon: <Users size={20} />, href: '/admin/memberships', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Coupons', icon: <Tag size={20} />, href: '/admin/coupons', roles: ['admin', 'manager', 'employee'] },
-    { label: 'Store Settings', icon: <Settings size={20} />, href: '/admin/settings', roles: ['admin', 'manager', 'employee'] },
+    { label: 'Dashboard', icon: <LayoutDashboard size={20} />, href: '/admin', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Analytics & Reports', icon: <BarChart3 size={20} />, href: '/admin/analytics', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Orders', icon: <ShoppingBag size={20} />, href: '/admin/orders', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Inventory', icon: <Package size={20} />, href: '/admin/inventory', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Combos', icon: <Tag size={20} />, href: '/admin/combos', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Customers', icon: <Users size={20} />, href: '/admin/customers', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Memberships', icon: <Users size={20} />, href: '/admin/memberships', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Coupons', icon: <Tag size={20} />, href: '/admin/coupons', roles: ['admin', 'manager', 'employee', 'editor'] },
+    { label: 'Store Settings', icon: <Settings size={20} />, href: '/admin/settings', roles: ['admin', 'manager', 'employee', 'editor'] },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -130,7 +130,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                             <input type="text" placeholder="Search orders, products, etc..." />
                         </div>
                         <div className={styles.profile}>
-                            <span>Admin</span>
+                            <span>{user.role === 'admin' ? 'Admin' : user.role === 'editor' ? 'Editor' : user.role === 'manager' ? 'Manager' : 'Staff'}</span>
                             <div className={styles.avatar}>
                                 {adminAuth.currentUser?.email?.[0].toUpperCase() ?? 'A'}
                             </div>

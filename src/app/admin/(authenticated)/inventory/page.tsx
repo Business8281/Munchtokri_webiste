@@ -30,7 +30,7 @@ import { useNotification } from '@/contexts/NotificationContext';
 import styles from './inventory.module.css';
 
 export default function InventoryPage() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const { products, loading, addProduct, updateProduct, deleteProduct } = useProducts();
     const { storage } = useFirebase();
     const { showConfirm } = useNotification();
@@ -246,6 +246,10 @@ export default function InventoryPage() {
     };
 
     const handleDeleteProduct = (id: string, name: string) => {
+        if (!canDelete) {
+            toast.error("Permission denied: You do not have permission to delete products.");
+            return;
+        }
         showConfirm(
             `Are you sure you want to remove "${name}"? This action cannot be undone.`,
             async () => {
@@ -403,14 +407,16 @@ export default function InventoryPage() {
                                                 {editingId === row.id ? <X size={16} /> : <Edit2 size={16} />}
                                                 {editingId === row.id ? 'Close' : 'Edit'}
                                             </button>
-                                            <button
-                                                type="button"
-                                                className={styles.deleteActionBtn}
-                                                onClick={() => handleDeleteProduct(row.id, row.name)}
-                                                title="Delete product permanently"
-                                            >
-                                                <Trash2 size={16} /> Delete
-                                            </button>
+                                            {canDelete && (
+                                                <button
+                                                    type="button"
+                                                    className={styles.deleteActionBtn}
+                                                    onClick={() => handleDeleteProduct(row.id, row.name)}
+                                                    title="Delete product permanently"
+                                                >
+                                                    <Trash2 size={16} /> Delete
+                                                </button>
+                                            )}
                                         </td>
                                     </tr>
 
@@ -666,7 +672,7 @@ export default function InventoryPage() {
                     </div>
 
                     <div className={styles.submitActions}>
-                        {editingId && (
+                        {editingId && canDelete && (
                             <button
                                 type="button"
                                 className={styles.deleteFormBtn}

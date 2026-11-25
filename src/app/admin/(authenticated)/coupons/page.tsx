@@ -16,7 +16,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function CouponsPage() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const { coupons, loading, addCoupon, updateCoupon, deleteCoupon } = useCoupons(true);
     const { products } = useProducts();
     const { combos } = useCombos();
@@ -419,9 +419,15 @@ export default function CouponsPage() {
                                         >
                                             {c.status === 'active' ? 'Disable' : 'Enable'}
                                         </button>
-                                        {user && user.role.toLowerCase() !== 'employee' && (
+                                        {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                             <button
-                                                onClick={() => window.confirm(`Delete coupon ${c.code}?`) && deleteCoupon(c.id)}
+                                                onClick={() => {
+                                                    if (!canDelete) {
+                                                        alert("Permission denied: You do not have permission to delete coupons.");
+                                                        return;
+                                                    }
+                                                    if (window.confirm(`Delete coupon ${c.code}?`)) deleteCoupon(c.id);
+                                                }}
                                                 style={{ background: 'none', border: '1px solid #fca5a5', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer', fontSize: '0.75rem', color: '#ef4444' }}
                                             >
                                                 Delete

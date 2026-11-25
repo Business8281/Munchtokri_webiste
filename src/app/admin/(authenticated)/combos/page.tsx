@@ -26,7 +26,7 @@ import { sortComboVariantsLowToHigh } from '@/lib/constants';
 import styles from './combos.module.css';
 
 export default function CombosPage() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const { products } = useProducts();
     const { combos, loading: combosLoading, addCombo, updateCombo, deleteCombo } = useCombos();
     const { storage } = useFirebase();
@@ -826,10 +826,14 @@ export default function CombosPage() {
                                             >
                                                 {editingId === combo.id ? <X size={16} /> : <Edit2 size={16} />}
                                             </button>
-                                            {user && user.role.toLowerCase() !== 'employee' && (
+                                            {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                                 <button 
                                                     className={styles.deleteActionBtn} 
                                                     onClick={() => {
+                                                        if (!canDelete) {
+                                                            toast.error("Permission denied: You do not have permission to delete combos.");
+                                                            return;
+                                                        }
                                                         showConfirm(`Delete combo "${combo.name}"?`, () => deleteCombo(combo.id));
                                                     }}
                                                     title="Delete Combo"

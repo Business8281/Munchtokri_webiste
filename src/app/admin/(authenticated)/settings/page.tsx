@@ -34,7 +34,7 @@ interface StoreSettings {
 }
 
 export default function SettingsPage() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const [activeTab, setActiveTab] = useState<'general' | 'staff'>('general');
 
     // General Settings State
@@ -161,6 +161,10 @@ export default function SettingsPage() {
 
     const handleAddStaff = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!canDelete || user?.role !== 'admin') {
+            setStaffMessage('Error: Permission denied. Admin control required.');
+            return;
+        }
         setAddingStaff(true);
         setStaffMessage('');
         try {
@@ -199,6 +203,10 @@ export default function SettingsPage() {
     };
 
     const handleDeleteStaff = async (email: string) => {
+        if (!canDelete || user?.role !== 'admin') {
+            alert('Permission denied: You do not have permission to remove staff.');
+            return;
+        }
         if (!confirm(`Are you sure you want to remove ${email}?`)) return;
         setStaffMessage('');
         try {
@@ -250,7 +258,7 @@ export default function SettingsPage() {
                 >
                     Store Settings
                 </button>
-                {user?.role === 'admin' && (
+                {user?.role === 'admin' && canDelete && (
                     <button
                         onClick={() => setActiveTab('staff')}
                         style={{
@@ -564,6 +572,7 @@ export default function SettingsPage() {
                                         style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #ddd', fontSize: '0.95rem' }}
                                     >
                                         <option value="admin">Admin (Full Access)</option>
+                                        <option value="editor">Editor (All Pages, Edit Only, No Delete)</option>
                                         <option value="manager">Manager</option>
                                         <option value="employee">Employee</option>
                                     </select>
@@ -610,8 +619,8 @@ export default function SettingsPage() {
                                                     padding: '0.2rem 0.6rem',
                                                     borderRadius: '4px',
                                                     fontSize: '0.8rem',
-                                                    background: staff.role === 'admin' ? '#ffebee' : staff.role === 'manager' ? '#e3f2fd' : '#e8f5e9',
-                                                    color: staff.role === 'admin' ? '#c62828' : staff.role === 'manager' ? '#1565c0' : '#2e7d32',
+                                                    background: staff.role === 'admin' ? '#ffebee' : staff.role === 'editor' ? '#f3e8ff' : staff.role === 'manager' ? '#e3f2fd' : '#e8f5e9',
+                                                    color: staff.role === 'admin' ? '#c62828' : staff.role === 'editor' ? '#7e22ce' : staff.role === 'manager' ? '#1565c0' : '#2e7d32',
                                                     textTransform: 'uppercase',
                                                     fontWeight: '600'
                                                 }}>
@@ -619,7 +628,7 @@ export default function SettingsPage() {
                                                 </span>
                                             </td>
                                             <td style={{ padding: '1rem 0.5rem' }}>
-                                                {staff.email !== user?.email && (
+                                                {canDelete && staff.email !== user?.email && (
                                                     <button
                                                         onClick={() => handleDeleteStaff(staff.email)}
                                                         style={{ color: '#d32f2f', background: 'none', border: 'none', cursor: 'pointer', fontWeight: '500' }}

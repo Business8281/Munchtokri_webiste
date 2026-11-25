@@ -217,7 +217,7 @@ export default function MembershipsPage() {
 // Tab 1 – Subscribers
 // ─────────────────────────────────────────────────
 function SubscribersTab() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const [memberships, setMemberships] = useState<any[]>([]);
     const [customerMap, setCustomerMap] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(true);
@@ -524,7 +524,7 @@ function SubscribersTab() {
                                         </span>
                                     </td>
                                     <td>
-                                        {m.status === 'active' && user && user.role.toLowerCase() !== 'employee' && (
+                                        {m.status === 'active' && canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                             <button
                                                 onClick={() => handleCancel(m.subscriptionId)}
                                                 className={styles.cancelBtn}
@@ -548,7 +548,7 @@ function SubscribersTab() {
 // Tab 2 – Plan Settings
 // ─────────────────────────────────────────────────
 function PlanSettingsTab() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const [siteConfig, setSiteConfig] = useState<SiteMembershipConfig>(DEFAULT_CONFIG);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -652,6 +652,10 @@ function PlanSettingsTab() {
     };
 
     const deletePlan = (id: string) => {
+        if (!canDelete) {
+            alert('Permission denied: You do not have permission to delete plans.');
+            return;
+        }
         if (!confirm('Are you sure you want to delete this plan?')) return;
         setSiteConfig(c => ({ ...c, plans: c.plans.filter(p => p.id !== id) }));
         if (editingPlanId === id) setEditingPlanId(null);
@@ -765,7 +769,7 @@ function PlanSettingsTab() {
                             </div>
                             <div className={styles.planMeta}>
                                 <span>{plan.benefits.length} Benefits</span>
-                                {user && user.role.toLowerCase() !== 'employee' && (
+                                {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                     <button
                                         onClick={(e) => { e.stopPropagation(); deletePlan(plan.id); }}
                                         className={styles.deleteIconBtn}
@@ -1060,7 +1064,7 @@ function PlanSettingsTab() {
                                                 onChange={e => updateTier(idx, 'percentage', Number(e.target.value))}
                                             />
                                             <span>% Off</span>
-                                            {user && user.role.toLowerCase() !== 'employee' && (
+                                            {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                                 <button
                                                     onClick={() => removeTier(idx)}
                                                     className={styles.tierDeleteBtn}
@@ -1104,7 +1108,7 @@ function PlanSettingsTab() {
                                                     <button onClick={() => { setEditingBenefitIdx(idx); setEditingBenefitText(b); }} className={styles.iconBtn} title="Edit">
                                                         <Edit3 size={14} />
                                                     </button>
-                                                    {user && user.role.toLowerCase() !== 'employee' && (
+                                                    {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                                         <button onClick={() => removeBenefit(editingPlanId, idx)} className={`${styles.iconBtn} ${styles.iconBtnRed}`} title="Remove">
                                                             <Trash2 size={14} />
                                                         </button>
@@ -1186,7 +1190,7 @@ function StatCard({
 // Tab 3 – Page Edit
 // ─────────────────────────────────────────────────
 function PageEditTab() {
-    const { user } = useAdmin();
+    const { user, canDelete } = useAdmin();
     const [content, setContent] = useState(DEFAULT_PAGE_CONTENT);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -1303,7 +1307,7 @@ function PageEditTab() {
                                     }}
                                 />
                             </div>
-                            {user && user.role.toLowerCase() !== 'employee' && (
+                            {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                 <button
                                     className={styles.deleteBtn}
                                     onClick={() => {
@@ -1375,7 +1379,7 @@ function PageEditTab() {
                                     setContent({ ...content, comparison: newList });
                                 }}
                             />
-                            {user && user.role.toLowerCase() !== 'employee' && (
+                            {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                 <button
                                     className={styles.deleteBtn}
                                     onClick={() => {
@@ -1435,7 +1439,7 @@ function PageEditTab() {
                                     }}
                                 />
                             </div>
-                            {user && user.role.toLowerCase() !== 'employee' && (
+                            {canDelete && user && user.role.toLowerCase() !== 'employee' && (
                                 <button
                                     className={styles.deleteBtn}
                                     onClick={() => {

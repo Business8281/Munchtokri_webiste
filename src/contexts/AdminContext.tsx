@@ -6,12 +6,13 @@ import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firesto
 import { adminAuth, adminDb } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 
-export type AdminRole = 'admin' | 'manager' | 'employee';
+export type AdminRole = 'admin' | 'manager' | 'employee' | 'editor';
 
 export interface AdminUserData {
     email: string;
     role: AdminRole;
     name?: string;
+    canDelete?: boolean;
     [key: string]: any;
 }
 
@@ -19,12 +20,14 @@ interface AdminContextType {
     user: AdminUserData | null;
     loading: boolean;
     authorized: boolean;
+    canDelete: boolean;
 }
 
 const AdminContext = createContext<AdminContextType>({
     user: null,
     loading: true,
     authorized: false,
+    canDelete: false,
 });
 
 export const useAdmin = () => useContext(AdminContext);
@@ -60,10 +63,15 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
 
                 if (isAuthorized && adminData) {
                     const role: AdminRole = adminData.role || 'admin'; // Default to admin if no role is set
+                    const canDelete = adminData.canDelete !== undefined
+                        ? Boolean(adminData.canDelete)
+                        : role === 'admin';
+
                     setUser({
                         email: normalizedEmail,
                         role,
                         name: adminData.name,
+                        canDelete,
                     });
                     setAuthorized(true);
                 } else {
@@ -82,8 +90,10 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
         return () => unsubscribe();
     }, [router]);
 
+    const canDelete = user ? (user.canDelete !== undefined ? Boolean(user.canDelete) : user.role === 'admin') : false;
+
     return (
-        <AdminContext.Provider value={{ user, loading, authorized }}>
+        <AdminContext.Provider value={{ user, loading, authorized, canDelete }}>
             {children}
         </AdminContext.Provider>
     );
