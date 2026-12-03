@@ -28,25 +28,21 @@ declare global {
 let scriptLoadPromise: Promise<GrecaptchaEnterprise> | null = null;
 
 /**
- * Resolves the reCAPTCHA Enterprise client, ensuring the SCORE site key is loaded
- * in ___grecaptcha_cfg even if Firebase RecaptchaVerifier also loaded api.js.
+ * Resolves the reCAPTCHA Enterprise client without relying on volatile
+ * ___grecaptcha_cfg.render arrays that recaptcha__en.js consumes on init.
  */
 async function getEnterpriseClient(forceReload = false): Promise<GrecaptchaEnterprise> {
     if (typeof window === 'undefined') {
         throw new Error('reCAPTCHA Enterprise can only run in the browser.');
     }
 
-    const cfgRender = window.___grecaptcha_cfg?.render;
-    const isKeyRegistered = Array.isArray(cfgRender) && cfgRender.includes(RECAPTCHA_SITE_KEY);
+    if (!forceReload && window.grecaptcha?.enterprise?.execute) {
+        window.__mtRecaptchaEnterprise = window.grecaptcha.enterprise;
+        return window.grecaptcha.enterprise;
+    }
 
-    if (!forceReload && isKeyRegistered) {
-        if (window.grecaptcha?.enterprise?.execute) {
-            window.__mtRecaptchaEnterprise = window.grecaptcha.enterprise;
-            return window.grecaptcha.enterprise;
-        }
-        if (window.__mtRecaptchaEnterprise?.execute) {
-            return window.__mtRecaptchaEnterprise;
-        }
+    if (!forceReload && window.__mtRecaptchaEnterprise?.execute) {
+        return window.__mtRecaptchaEnterprise;
     }
 
     if (forceReload) {
@@ -59,13 +55,8 @@ async function getEnterpriseClient(forceReload = false): Promise<GrecaptchaEnter
             const startedAt = Date.now();
 
             const checkReady = () => {
-                const renderList = window.___grecaptcha_cfg?.render;
-                const registered = Array.isArray(renderList) && renderList.includes(RECAPTCHA_SITE_KEY);
-                const client = window.grecaptcha?.enterprise?.execute
-                    ? window.grecaptcha.enterprise
-                    : window.__mtRecaptchaEnterprise;
-
-                if (registered && client?.execute) {
+                const client = window.grecaptcha?.enterprise;
+                if (client && typeof client.execute === 'function') {
                     window.__mtRecaptchaEnterprise = client;
                     resolve(client);
                     return true;
@@ -76,10 +67,10 @@ async function getEnterpriseClient(forceReload = false): Promise<GrecaptchaEnter
             if (checkReady()) return;
 
             const existingScript = document.querySelector<HTMLScriptElement>(
-                'script[src*="recaptcha/enterprise.js"]'
+                `script[src*="recaptcha/enterprise.js?render=${RECAPTCHA_SITE_KEY}"]`
             );
 
-            if (forceReload || !existingScript || !window.grecaptcha?.enterprise) {
+            if (forceReload || !existingScript) {
                 const script = document.createElement('script');
                 script.src = forceReload
                     ? `${RECAPTCHA_SCRIPT_SRC}&t=${Date.now()}`
