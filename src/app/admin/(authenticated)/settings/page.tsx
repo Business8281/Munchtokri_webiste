@@ -295,14 +295,59 @@ export default function SettingsPage() {
 
     return (
         <div className={styles.dashboardContent}>
-            <div className={styles.settingsStickyBar}>
-                <div className={styles.settingsHeaderRow}>
+            <div
+                className={styles.settingsStickyBar}
+                style={{
+                    position: 'sticky',
+                    top: '-1.5rem',
+                    zIndex: 50,
+                    backgroundColor: '#f4f7f6',
+                    margin: '-2rem -2rem 1.75rem -2rem',
+                    padding: '1.5rem 2rem 0 2rem',
+                    borderBottom: '1px solid #e2e8f0',
+                    boxShadow: '0 4px 12px rgba(15, 23, 42, 0.04)',
+                }}
+            >
+                <div
+                    className={styles.settingsHeaderRow}
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '1rem',
+                        marginBottom: '0.75rem',
+                    }}
+                >
                     <h2 className={styles.pageTitle} style={{ marginBottom: 0 }}>Settings</h2>
 
                     {activeTab === 'general' && (
-                        <div className={styles.settingsActions}>
+                        <div
+                            className={styles.settingsActions}
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.75rem',
+                                marginLeft: 'auto',
+                                flexWrap: 'wrap',
+                            }}
+                        >
                             {hasUnsavedChanges && !settingsMessage && (
-                                <span className={styles.unsavedBadge}>
+                                <span
+                                    className={styles.unsavedBadge}
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '0.4rem',
+                                        padding: '0.35rem 0.75rem',
+                                        borderRadius: '9999px',
+                                        backgroundColor: '#fef3c7',
+                                        color: '#92400e',
+                                        border: '1px solid #fcd34d',
+                                        fontSize: '0.8rem',
+                                        fontWeight: 600,
+                                    }}
+                                >
                                     <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#d97706' }} />
                                     Unsaved changes
                                 </span>
@@ -312,7 +357,7 @@ export default function SettingsPage() {
                                     color: settingsMessage.toLowerCase().includes('fail') ? '#dc2626' : '#16a34a',
                                     fontSize: '0.88rem',
                                     fontWeight: 600,
-                                    background: settingsMessage.toLowerCase().includes('fail') ? '#fef2f2' : '#f0fdf4',
+                                    backgroundColor: settingsMessage.toLowerCase().includes('fail') ? '#fef2f2' : '#f0fdf4',
                                     border: `1px solid ${settingsMessage.toLowerCase().includes('fail') ? '#fecaca' : '#bbf7d0'}`,
                                     padding: '0.35rem 0.75rem',
                                     borderRadius: '9999px',
@@ -325,6 +370,18 @@ export default function SettingsPage() {
                                 className={styles.settingsSaveBtn}
                                 onClick={handleSaveSettings}
                                 disabled={savingSettings}
+                                style={{
+                                    backgroundColor: 'var(--primary, #008080)',
+                                    color: '#ffffff',
+                                    padding: '0.65rem 1.5rem',
+                                    borderRadius: '8px',
+                                    border: 'none',
+                                    cursor: savingSettings ? 'not-allowed' : 'pointer',
+                                    fontWeight: 600,
+                                    fontSize: '0.95rem',
+                                    opacity: savingSettings ? 0.65 : 1,
+                                    boxShadow: '0 2px 6px rgba(0, 128, 128, 0.25)',
+                                }}
                             >
                                 {savingSettings ? 'Saving...' : 'Save Changes'}
                             </button>
@@ -332,7 +389,7 @@ export default function SettingsPage() {
                     )}
                 </div>
 
-                <div className={styles.settingsTabsRow}>
+                <div className={styles.settingsTabsRow} style={{ display: 'flex', gap: '2rem' }}>
                     <button
                         onClick={() => setActiveTab('general')}
                         style={{
