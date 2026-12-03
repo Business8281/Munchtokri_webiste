@@ -321,7 +321,7 @@ function CheckoutContent() {
                                 onBuyNow={() => openMagicCheckout({ isCod: false })}
                                 buttonText="Pay Online (Full Amount)"
                                 loading={isLoading}
-                                showProtectionBar={true}
+                                showProtectionBar={false}
                             />
 
                             {storeSettings.codMode === 'full' && (

@@ -545,7 +545,7 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                                 disabled={currentStatus === 'Out of Stock'}
                                 loading={isMagicCheckoutLoading}
                                 buttonText="Buy Now"
-                                showProtectionBar={true}
+                                showProtectionBar={false}
                             />
                         </div>
 

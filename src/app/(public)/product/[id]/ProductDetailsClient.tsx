@@ -278,7 +278,7 @@ export default function ProductDetailsClient({ productId }: { productId: string 
                                 disabled={product.inventoryStatus !== 'In Stock'}
                                 loading={isMagicCheckoutLoading}
                                 buttonText="Buy Now"
-                                showProtectionBar={true}
+                                showProtectionBar={false}
                             />
                         </div>
 
