@@ -4,132 +4,125 @@ import { httpsCallable } from 'firebase/functions';
 import { functions } from './firebase';
 
 export const RECAPTCHA_SITE_KEY = '6LdwLj4uAAAAAKpDjkPXi1N66YObAWLE5zhbt-1J';
-const RECAPTCHA_SCRIPT_SRC = `https://www.google.com/recaptcha/enterprise.js?render=${RECAPTCHA_SITE_KEY}`;
+const IFRAME_ID = 'mt-recaptcha-enterprise-frame';
+const IFRAME_SRC = '/recaptcha-enterprise.html';
 
-interface GrecaptchaEnterprise {
-    ready: (cb: () => void) => void;
-    execute: (siteKey: string, options: { action: string }) => Promise<string>;
-}
-
-declare global {
-    interface Window {
-        grecaptcha?: {
-            enterprise?: GrecaptchaEnterprise;
-            render?: (...args: unknown[]) => unknown;
-        };
-        __mtRecaptchaEnterprise?: GrecaptchaEnterprise;
-        ___grecaptcha_cfg?: {
-            render?: unknown[];
-            [key: string]: unknown;
-        };
-    }
-}
-
-let scriptLoadPromise: Promise<GrecaptchaEnterprise> | null = null;
+let iframeReadyPromise: Promise<HTMLIFrameElement> | null = null;
+let requestCounter = 0;
 
 /**
- * Resolves the reCAPTCHA Enterprise client without relying on volatile
- * ___grecaptcha_cfg.render arrays that recaptcha__en.js consumes on init.
+ * Loads the isolated same-origin `/recaptcha-enterprise.html` iframe so that
+ * `enterprise.js` never shares `window.grecaptcha` / `___grecaptcha_cfg` with
+ * Firebase Auth's `RecaptchaVerifier` (`api.js`).
  */
-async function getEnterpriseClient(forceReload = false): Promise<GrecaptchaEnterprise> {
-    if (typeof window === 'undefined') {
-        throw new Error('reCAPTCHA Enterprise can only run in the browser.');
+function ensureEnterpriseIframe(): Promise<HTMLIFrameElement> {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return Promise.reject(new Error('reCAPTCHA Enterprise can only run in the browser.'));
     }
 
-    if (!forceReload && window.grecaptcha?.enterprise?.execute) {
-        window.__mtRecaptchaEnterprise = window.grecaptcha.enterprise;
-        return window.grecaptcha.enterprise;
+    const existing = document.getElementById(IFRAME_ID) as HTMLIFrameElement | null;
+    if (existing?.contentWindow && existing.dataset.ready === 'true') {
+        return Promise.resolve(existing);
     }
 
-    if (!forceReload && window.__mtRecaptchaEnterprise?.execute) {
-        return window.__mtRecaptchaEnterprise;
-    }
-
-    if (forceReload) {
-        scriptLoadPromise = null;
-    }
-
-    if (!scriptLoadPromise) {
-        scriptLoadPromise = new Promise<GrecaptchaEnterprise>((resolve, reject) => {
-            const timeoutMs = 10000;
-            const startedAt = Date.now();
-
-            const checkReady = () => {
-                const client = window.grecaptcha?.enterprise;
-                if (client && typeof client.execute === 'function') {
-                    window.__mtRecaptchaEnterprise = client;
-                    resolve(client);
-                    return true;
-                }
-                return false;
-            };
-
-            if (checkReady()) return;
-
-            const existingScript = document.querySelector<HTMLScriptElement>(
-                `script[src*="recaptcha/enterprise.js?render=${RECAPTCHA_SITE_KEY}"]`
-            );
-
-            if (forceReload || !existingScript) {
-                const script = document.createElement('script');
-                script.src = forceReload
-                    ? `${RECAPTCHA_SCRIPT_SRC}&t=${Date.now()}`
-                    : RECAPTCHA_SCRIPT_SRC;
-                script.async = true;
-                script.defer = true;
-                script.onerror = () => {
-                    scriptLoadPromise = null;
-                    reject(new Error('Failed to load reCAPTCHA Enterprise security script.'));
-                };
-                document.head.appendChild(script);
+    if (!iframeReadyPromise) {
+        iframeReadyPromise = new Promise<HTMLIFrameElement>((resolve, reject) => {
+            const existingEl = document.getElementById(IFRAME_ID) as HTMLIFrameElement | null;
+            if (existingEl && existingEl.parentNode) {
+                existingEl.parentNode.removeChild(existingEl);
             }
 
-            const interval = window.setInterval(() => {
-                if (checkReady()) {
-                    window.clearInterval(interval);
-                } else if (Date.now() - startedAt > timeoutMs) {
-                    window.clearInterval(interval);
-                    scriptLoadPromise = null;
-                    reject(new Error('Timed out loading reCAPTCHA Enterprise. Please disable blockers or refresh.'));
+            const iframe = document.createElement('iframe');
+            iframe.id = IFRAME_ID;
+            iframe.src = IFRAME_SRC;
+            iframe.title = 'reCAPTCHA Enterprise Security Frame';
+            iframe.setAttribute('aria-hidden', 'true');
+            iframe.tabIndex = -1;
+            iframe.style.cssText =
+                'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:-9999px;top:-9999px;';
+
+            const timeout = window.setTimeout(() => {
+                iframeReadyPromise = null;
+                reject(new Error('Timed out loading security check. Please refresh the page.'));
+            }, 12000);
+
+            const finish = () => {
+                window.clearTimeout(timeout);
+                iframe.dataset.ready = 'true';
+                resolve(iframe);
+            };
+
+            const onMessage = (ev: MessageEvent) => {
+                if (ev.origin === window.location.origin && ev.data?.type === 'MT_RECAPTCHA_IFRAME_LOADED') {
+                    window.removeEventListener('message', onMessage);
+                    finish();
                 }
-            }, 100);
+            };
+            window.addEventListener('message', onMessage);
+
+            iframe.onload = () => {
+                window.setTimeout(() => {
+                    if (iframe.dataset.ready !== 'true' && iframe.contentWindow) {
+                        window.removeEventListener('message', onMessage);
+                        finish();
+                    }
+                }, 150);
+            };
+            iframe.onerror = () => {
+                window.clearTimeout(timeout);
+                window.removeEventListener('message', onMessage);
+                iframeReadyPromise = null;
+                reject(new Error('Failed to load reCAPTCHA Enterprise security frame.'));
+            };
+
+            document.body.appendChild(iframe);
         });
     }
 
-    return scriptLoadPromise;
+    return iframeReadyPromise;
 }
 
 /**
- * Executes a client-side reCAPTCHA Enterprise check and returns a one-time token.
+ * Executes a client-side reCAPTCHA Enterprise check in an isolated same-origin
+ * frame and returns a one-time token.
  */
 export async function executeRecaptchaEnterprise(action: string): Promise<string> {
-    const runExecute = async (forceReload: boolean): Promise<string> => {
-        const enterprise = await getEnterpriseClient(forceReload);
-        return new Promise<string>((resolve, reject) => {
-            enterprise.ready(async () => {
-                try {
-                    const token = await enterprise.execute(RECAPTCHA_SITE_KEY, { action });
-                    if (!token) {
-                        reject(new Error('Empty reCAPTCHA token generated.'));
-                        return;
-                    }
-                    resolve(token);
-                } catch (error) {
-                    reject(error);
-                }
-            });
-        });
-    };
-
-    try {
-        return await runExecute(false);
-    } catch (firstError) {
-        const msg = String((firstError as Error)?.message || firstError || '');
-        if (msg.includes('not loaded in api.js') || msg.includes('Invalid site key')) {
-            return await runExecute(true);
-        }
-        throw firstError;
+    const iframe = await ensureEnterpriseIframe();
+    if (!iframe.contentWindow) {
+        iframeReadyPromise = null;
+        throw new Error('reCAPTCHA frame not initialized.');
     }
+
+    const requestId = `rc_${Date.now()}_${++requestCounter}`;
+
+    return new Promise<string>((resolve, reject) => {
+        const timeout = window.setTimeout(() => {
+            window.removeEventListener('message', handleResponse);
+            reject(new Error('Timed out waiting for reCAPTCHA Enterprise token.'));
+        }, 12000);
+
+        function handleResponse(event: MessageEvent) {
+            if (event.origin !== window.location.origin) return;
+            const msg = event.data || {};
+            if (msg.requestId !== requestId) return;
+
+            if (msg.type === 'MT_RECAPTCHA_RESULT' && msg.token) {
+                window.clearTimeout(timeout);
+                window.removeEventListener('message', handleResponse);
+                resolve(String(msg.token));
+            } else if (msg.type === 'MT_RECAPTCHA_ERROR') {
+                window.clearTimeout(timeout);
+                window.removeEventListener('message', handleResponse);
+                reject(new Error(String(msg.error || 'reCAPTCHA Enterprise failed')));
+            }
+        }
+
+        window.addEventListener('message', handleResponse);
+        iframe.contentWindow!.postMessage(
+            { type: 'MT_RECAPTCHA_EXECUTE', requestId, action },
+            window.location.origin
+        );
+    });
 }
 
 /**

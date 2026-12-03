@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Security Check</title>
+  <script src="https://www.google.com/recaptcha/enterprise.js?render=6LdwLj4uAAAAAKpDjkPXi1N66YObAWLE5zhbt-1J"></script>
+</head>
+<body>
+<script>
+(function () {
+  var SITE_KEY = '6LdwLj4uAAAAAKpDjkPXi1N66YObAWLE5zhbt-1J';
+
+  function notifyParentReady() {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'MT_RECAPTCHA_IFRAME_LOADED' }, window.location.origin);
+      }
+    } catch (_) {}
+  }
+
+  function waitForEnterprise(timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      var started = Date.now();
+      function check() {
+        if (window.grecaptcha && window.grecaptcha.enterprise && typeof window.grecaptcha.enterprise.execute === 'function') {
+          resolve(window.grecaptcha.enterprise);
+          return true;
+        }
+        return false;
+      }
+      if (check()) return;
+      var timer = setInterval(function () {
+        if (check()) {
+          clearInterval(timer);
+        } else if (Date.now() - started > timeoutMs) {
+          clearInterval(timer);
+          reject(new Error('Timed out loading reCAPTCHA Enterprise script.'));
+        }
+      }, 80);
+    });
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.origin !== window.location.origin) return;
+    var data = event.data || {};
+    if (data.type !== 'MT_RECAPTCHA_EXECUTE' || !data.requestId) return;
+
+    var action = String(data.action || 'LOGIN_OTP_SEND');
+    waitForEnterprise(10000)
+      .then(function (enterprise) {
+        enterprise.ready(function () {
+          enterprise
+            .execute(SITE_KEY, { action: action })
+            .then(function (token) {
+              if (!token) throw new Error('Empty reCAPTCHA token returned.');
+              event.source.postMessage(
+                { type: 'MT_RECAPTCHA_RESULT', requestId: data.requestId, token: token },
+                event.origin
+              );
+            })
+            .catch(function (err) {
+              event.source.postMessage(
+                {
+                  type: 'MT_RECAPTCHA_ERROR',
+                  requestId: data.requestId,
+                  error: (err && err.message) || 'reCAPTCHA execute failed'
+                },
+                event.origin
+              );
+            });
+        });
+      })
+      .catch(function (err) {
+        event.source.postMessage(
+          {
+            type: 'MT_RECAPTCHA_ERROR',
+            requestId: data.requestId,
+            error: (err && err.message) || 'reCAPTCHA initialization failed'
+          },
+          event.origin
+        );
+      });
+  });
+
+  if (document.readyState === 'complete') {
+    notifyParentReady();
+  } else {
+    window.addEventListener('load', notifyParentReady);
+  }
+})();
+</script>
+</body>
+</html>

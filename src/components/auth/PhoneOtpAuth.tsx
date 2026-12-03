@@ -46,15 +46,22 @@ const mapPhoneAuthError = (error: unknown): string => {
         case 'auth/code-expired':
             return 'OTP expired. Please request a new code.';
         case 'auth/too-many-requests':
-            return 'Too many OTP attempts. Please wait a few minutes before retrying.';
+            return 'Too many OTP requests for this number/device. Please wait a few minutes or sign in with Google.';
         case 'auth/quota-exceeded':
-            return 'SMS quota temporarily reached. Please try again shortly or use Google Sign-In.';
+            return 'SMS quota reached. Please try again shortly or use Google Sign-In.';
         case 'auth/captcha-check-failed':
-            return 'reCAPTCHA verification failed. Please refresh and try again.';
+        case 'auth/invalid-app-credential':
+        case 'auth/missing-client-identifier':
+            return `Phone verification security check failed (${code}). Please refresh and try again.`;
+        case 'auth/sms-unsupported-for-region':
+        case 'auth/operation-not-allowed':
+            return `SMS OTP is currently unavailable for this region/project (${code}). Please use Google Sign-In.`;
+        case 'auth/network-request-failed':
+            return 'Network error while connecting to SMS gateway. Check your connection and retry.';
         case 'functions/permission-denied':
             return message || 'Security verification blocked this request. Please retry.';
         default:
-            return message || 'Could not complete phone verification. Please try again.';
+            return code ? `${message || 'Could not send OTP.'} (${code})` : (message || 'Could not complete phone verification. Please try again.');
     }
 };
 
@@ -69,6 +76,8 @@ export default function PhoneOtpAuth({
     const [customerName, setCustomerName] = useState('');
     const [step, setStep] = useState<'phone' | 'otp'>('phone');
     const [loading, setLoading] = useState(false);
+    const [sendingResend, setSendingResend] = useState(false);
+    const [errorMsg, setErrorMsg] = useState('');
     const [resendSeconds, setResendSeconds] = useState(0);
     const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
 
@@ -115,7 +124,13 @@ export default function PhoneOtpAuth({
         if (!recaptchaContainerRef.current) {
             throw new Error('Verification container not ready. Please retry.');
         }
-        const verifier = new RecaptchaVerifier(auth, recaptchaContainerRef.current, {
+        // Always mount onto a brand-new child element so Resend OTP / retries never
+        // throw "reCAPTCHA has already been rendered in this element".
+        const freshSlot = document.createElement('div');
+        freshSlot.setAttribute('data-mt-recaptcha-slot', String(Date.now()));
+        recaptchaContainerRef.current.appendChild(freshSlot);
+
+        const verifier = new RecaptchaVerifier(auth, freshSlot, {
             size: 'invisible',
             'expired-callback': () => {
                 clearVerifier();
@@ -125,34 +140,52 @@ export default function PhoneOtpAuth({
         return verifier;
     };
 
-    const handleSendOtp = async (e?: React.FormEvent) => {
+    const handleSendOtp = async (e?: React.FormEvent, isResend = false) => {
         if (e) e.preventDefault();
+        setErrorMsg('');
 
         const cleaned = normalizeIndianPhone(phoneDigits);
         if (!/^[6-9]\d{9}$/.test(cleaned) && cleaned.length !== 10) {
-            toast.error('Please enter a valid 10-digit mobile number.');
+            const msg = 'Please enter a valid 10-digit mobile number.';
+            setErrorMsg(msg);
+            toast.error(msg);
             return;
         }
 
         const formattedPhone = `+91${cleaned}`;
         setLoading(true);
+        setSendingResend(isResend);
         try {
-            // 1. Protect OTP endpoint with reCAPTCHA Enterprise server-side assessment
+            // 1. Protect OTP endpoint with isolated reCAPTCHA Enterprise assessment
             await verifyRecaptcha('LOGIN_OTP_SEND');
 
-            // 2. Trigger Firebase Phone Auth SMS OTP
+            // 2. Trigger Firebase Phone Auth live SMS OTP with a clean fresh RecaptchaVerifier slot
             const verifier = getOrCreateVerifier();
-            const result = await signInWithPhoneNumber(auth, formattedPhone, verifier);
+            const sendPromise = signInWithPhoneNumber(auth, formattedPhone, verifier);
+            const timeoutPromise = new Promise<never>((_, reject) =>
+                window.setTimeout(
+                    () => reject(new Error('SMS gateway verification timed out. Please click Send OTP again.')),
+                    30000
+                )
+            );
+            const result = await Promise.race([sendPromise, timeoutPromise]);
+
             setConfirmationResult(result);
+            if (isResend) {
+                setOtpCode('');
+            }
             setStep('otp');
             setResendSeconds(30);
-            toast.success(`OTP sent to +91 ${cleaned}`);
+            toast.success(isResend ? `New OTP sent to +91 ${cleaned}` : `OTP sent to +91 ${cleaned}`);
         } catch (error) {
             console.error('Phone OTP send error:', error);
             clearVerifier();
-            toast.error(mapPhoneAuthError(error));
+            const msg = mapPhoneAuthError(error);
+            setErrorMsg(msg);
+            toast.error(msg);
         } finally {
             setLoading(false);
+            setSendingResend(false);
         }
     };
 
@@ -206,15 +239,20 @@ export default function PhoneOtpAuth({
 
     const handleVerifyOtp = async (e: React.FormEvent) => {
         e.preventDefault();
+        setErrorMsg('');
         if (!confirmationResult) {
-            toast.error('Session expired. Please request a new OTP.');
+            const msg = 'Session expired. Please request a new OTP.';
+            setErrorMsg(msg);
+            toast.error(msg);
             setStep('phone');
             return;
         }
 
         const cleanedOtp = otpCode.replace(/\D/g, '');
         if (cleanedOtp.length !== 6) {
-            toast.error('Please enter the 6-digit OTP.');
+            const msg = 'Please enter the 6-digit OTP.';
+            setErrorMsg(msg);
+            toast.error(msg);
             return;
         }
 
@@ -228,7 +266,9 @@ export default function PhoneOtpAuth({
             }
         } catch (error) {
             console.error('OTP verify error:', error);
-            toast.error(mapPhoneAuthError(error));
+            const msg = mapPhoneAuthError(error);
+            setErrorMsg(msg);
+            toast.error(msg);
         } finally {
             setLoading(false);
         }
@@ -275,6 +315,24 @@ export default function PhoneOtpAuth({
                     reCAPTCHA Protected
                 </span>
             </div>
+
+            {errorMsg && (
+                <div
+                    role="alert"
+                    style={{
+                        marginBottom: '0.65rem',
+                        padding: '0.55rem 0.75rem',
+                        borderRadius: '8px',
+                        backgroundColor: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        color: '#b91c1c',
+                        fontSize: '0.82rem',
+                        lineHeight: 1.4,
+                    }}
+                >
+                    {errorMsg}
+                </div>
+            )}
 
             {step === 'phone' ? (
                 <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
@@ -420,7 +478,7 @@ export default function PhoneOtpAuth({
                                     : 'pointer',
                         }}
                     >
-                        {loading ? 'Verifying OTP...' : 'Verify OTP & Continue'}
+                        {sendingResend ? 'Resending OTP...' : loading ? 'Verifying OTP...' : 'Verify OTP & Continue'}
                     </button>
 
                     <div
@@ -436,8 +494,10 @@ export default function PhoneOtpAuth({
                             type="button"
                             disabled={loading}
                             onClick={() => {
+                                clearVerifier();
                                 setStep('phone');
                                 setOtpCode('');
+                                setErrorMsg('');
                                 setConfirmationResult(null);
                             }}
                             style={{
@@ -455,21 +515,25 @@ export default function PhoneOtpAuth({
                         <button
                             type="button"
                             disabled={loading || resendSeconds > 0}
-                            onClick={() => handleSendOtp()}
+                            onClick={() => handleSendOtp(undefined, true)}
                             style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '0.25rem',
                                 background: 'none',
                                 border: 'none',
-                                color: resendSeconds > 0 ? '#94a3b8' : '#004D40',
+                                color: loading || resendSeconds > 0 ? '#94a3b8' : '#004D40',
                                 fontWeight: 600,
-                                cursor: resendSeconds > 0 ? 'not-allowed' : 'pointer',
+                                cursor: loading || resendSeconds > 0 ? 'not-allowed' : 'pointer',
                                 padding: 0,
                             }}
                         >
                             <RotateCcw size={12} />
-                            {resendSeconds > 0 ? `Resend in ${resendSeconds}s` : 'Resend OTP'}
+                            {sendingResend
+                                ? 'Resending...'
+                                : resendSeconds > 0
+                                ? `Resend in ${resendSeconds}s`
+                                : 'Resend OTP'}
                         </button>
                     </div>
                 </form>
