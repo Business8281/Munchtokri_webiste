@@ -5,14 +5,17 @@ import {
     ConfirmationResult,
     RecaptchaVerifier,
     signInWithPhoneNumber,
-    updateProfile,
     User,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
-import { Phone, ShieldCheck, ArrowRight, RotateCcw } from 'lucide-react';
+import { Phone, ArrowRight, RotateCcw } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
-import { verifyRecaptcha } from '@/lib/recaptcha';
+import {
+    consumeOrVerifyRecaptcha,
+    preVerifyRecaptcha,
+    warmupRecaptchaEnterprise,
+} from '@/lib/recaptcha';
 import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
 import { normalizeIndianPhone10 } from '@/lib/phone';
 
@@ -73,7 +76,6 @@ export default function PhoneOtpAuth({
 }: PhoneOtpAuthProps) {
     const [phoneDigits, setPhoneDigits] = useState(() => normalizeIndianPhone10(defaultPhone));
     const [otpCode, setOtpCode] = useState('');
-    const [customerName, setCustomerName] = useState('');
     const [step, setStep] = useState<'phone' | 'otp'>('phone');
     const [loading, setLoading] = useState(false);
     const [sendingResend, setSendingResend] = useState(false);
@@ -81,17 +83,12 @@ export default function PhoneOtpAuth({
     const [resendSeconds, setResendSeconds] = useState(0);
     const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
 
-    useEffect(() => {
-        const cleanDefault = normalizeIndianPhone10(defaultPhone);
-        if (cleanDefault && !phoneDigits) {
-            setPhoneDigits(cleanDefault);
-        }
-    }, [defaultPhone]);
-
     const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
     const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+    const verifierRenderPromiseRef = useRef<Promise<number> | null>(null);
 
     const clearVerifier = () => {
+        verifierRenderPromiseRef.current = null;
         if (recaptchaVerifierRef.current) {
             try {
                 recaptchaVerifierRef.current.clear();
@@ -105,27 +102,14 @@ export default function PhoneOtpAuth({
         }
     };
 
-    useEffect(() => {
-        return () => {
-            clearVerifier();
-        };
-    }, []);
-
-    useEffect(() => {
-        if (resendSeconds <= 0) return;
-        const timer = window.setTimeout(() => {
-            setResendSeconds((prev) => prev - 1);
-        }, 1000);
-        return () => window.clearTimeout(timer);
-    }, [resendSeconds]);
-
-    const getOrCreateVerifier = (): RecaptchaVerifier => {
-        clearVerifier();
+    const prepareVerifier = (): RecaptchaVerifier => {
+        if (recaptchaVerifierRef.current) {
+            return recaptchaVerifierRef.current;
+        }
         if (!recaptchaContainerRef.current) {
             throw new Error('Verification container not ready. Please retry.');
         }
-        // Always mount onto a brand-new child element so Resend OTP / retries never
-        // throw "reCAPTCHA has already been rendered in this element".
+        // Mount onto a fresh child element so Resend OTP / retries never collide
         const freshSlot = document.createElement('div');
         freshSlot.setAttribute('data-mt-recaptcha-slot', String(Date.now()));
         recaptchaContainerRef.current.appendChild(freshSlot);
@@ -137,8 +121,46 @@ export default function PhoneOtpAuth({
             },
         });
         recaptchaVerifierRef.current = verifier;
+        verifierRenderPromiseRef.current = verifier.render().catch((err) => {
+            clearVerifier();
+            throw err;
+        });
         return verifier;
     };
+
+    useEffect(() => {
+        const cleanDefault = normalizeIndianPhone10(defaultPhone);
+        if (cleanDefault && !phoneDigits) {
+            setPhoneDigits(cleanDefault);
+        }
+    }, [defaultPhone]);
+
+    useEffect(() => {
+        // Pre-warm isolated reCAPTCHA Enterprise iframe & Firebase RecaptchaVerifier on mount
+        warmupRecaptchaEnterprise();
+        try {
+            prepareVerifier();
+        } catch {
+            // Will initialize on demand if DOM not ready
+        }
+        return () => {
+            clearVerifier();
+        };
+    }, []);
+
+    useEffect(() => {
+        if (normalizeIndianPhone(phoneDigits).length === 10) {
+            preVerifyRecaptcha('LOGIN_OTP_SEND');
+        }
+    }, [phoneDigits]);
+
+    useEffect(() => {
+        if (resendSeconds <= 0) return;
+        const timer = window.setTimeout(() => {
+            setResendSeconds((prev) => prev - 1);
+        }, 1000);
+        return () => window.clearTimeout(timer);
+    }, [resendSeconds]);
 
     const handleSendOtp = async (e?: React.FormEvent, isResend = false) => {
         if (e) e.preventDefault();
@@ -156,11 +178,13 @@ export default function PhoneOtpAuth({
         setLoading(true);
         setSendingResend(isResend);
         try {
-            // 1. Protect OTP endpoint with isolated reCAPTCHA Enterprise assessment
-            await verifyRecaptcha('LOGIN_OTP_SEND');
+            // Prepare verifier (reusing pre-warmed slot) and validate reCAPTCHA Enterprise in parallel
+            const verifier = prepareVerifier();
+            await Promise.all([
+                consumeOrVerifyRecaptcha('LOGIN_OTP_SEND'),
+                verifierRenderPromiseRef.current?.catch(() => undefined) ?? Promise.resolve(),
+            ]);
 
-            // 2. Trigger Firebase Phone Auth live SMS OTP with a clean fresh RecaptchaVerifier slot
-            const verifier = getOrCreateVerifier();
             const sendPromise = signInWithPhoneNumber(auth, formattedPhone, verifier);
             const timeoutPromise = new Promise<never>((_, reject) =>
                 window.setTimeout(
@@ -175,8 +199,19 @@ export default function PhoneOtpAuth({
                 setOtpCode('');
             }
             setStep('otp');
-            setResendSeconds(30);
+            setResendSeconds(15);
             toast.success(isResend ? `New OTP sent to +91 ${cleaned}` : `OTP sent to +91 ${cleaned}`);
+
+            // Consume current verifier and silently pre-warm the next slot + reCAPTCHA for instant Resend
+            clearVerifier();
+            window.setTimeout(() => {
+                try {
+                    prepareVerifier();
+                    preVerifyRecaptcha('LOGIN_OTP_SEND');
+                } catch {
+                    // Ignore background warmup failures
+                }
+            }, 50);
         } catch (error) {
             console.error('Phone OTP send error:', error);
             clearVerifier();
@@ -189,18 +224,10 @@ export default function PhoneOtpAuth({
         }
     };
 
-    const syncCustomerRecord = async (user: User, fallbackName: string) => {
+    const syncCustomerRecord = async (user: User) => {
         try {
-            const cleanName = fallbackName.trim();
-            if (cleanName && !user.displayName) {
-                await updateProfile(user, { displayName: cleanName }).catch(() => {
-                    // Non-fatal if profile update fails
-                });
-            }
-
             const cleaned10 = normalizeIndianPhone10(user.phoneNumber || phoneDigits);
             const syncResult = await syncUnifiedCustomerAccount(user, {
-                fallbackName: cleanName,
                 phoneHint: cleaned10,
             });
             if (syncResult?.success) {
@@ -210,7 +237,7 @@ export default function PhoneOtpAuth({
             // Offline/transient fallback if Cloud Function could not be reached
             const userRef = doc(db, 'customers', user.uid);
             const userSnap = await getDoc(userRef);
-            const resolvedName = user.displayName || cleanName || '';
+            const resolvedName = user.displayName || '';
             const payload = {
                 uid: user.uid,
                 name: resolvedName || 'Customer',
@@ -259,8 +286,9 @@ export default function PhoneOtpAuth({
         setLoading(true);
         try {
             const credential = await confirmationResult.confirm(cleanedOtp);
-            await syncCustomerRecord(credential.user, customerName);
             toast.success('Phone number verified!');
+            // Unify customer profile & historical orders in parallel without blocking navigation/checkout unlock
+            void syncCustomerRecord(credential.user);
             if (onSuccess) {
                 await onSuccess(credential.user);
             }
@@ -291,7 +319,6 @@ export default function PhoneOtpAuth({
                 style={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
                     marginBottom: '0.75rem',
                 }}
             >
@@ -301,19 +328,6 @@ export default function PhoneOtpAuth({
                         {step === 'phone' ? 'Sign in with Mobile OTP' : 'Enter 6-Digit OTP'}
                     </span>
                 </div>
-                <span
-                    style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.25rem',
-                        fontSize: '0.7rem',
-                        color: '#047857',
-                        fontWeight: 600,
-                    }}
-                >
-                    <ShieldCheck size={13} />
-                    reCAPTCHA Protected
-                </span>
             </div>
 
             {errorMsg && (
@@ -434,25 +448,6 @@ export default function PhoneOtpAuth({
                             letterSpacing: '0.28em',
                             fontWeight: 700,
                             textAlign: 'center',
-                            backgroundColor: '#ffffff',
-                            color: '#0f172a',
-                            outline: 'none',
-                        }}
-                    />
-
-                    <input
-                        type="text"
-                        autoComplete="name"
-                        placeholder="Your full name (optional)"
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        disabled={loading}
-                        style={{
-                            width: '100%',
-                            border: '1px solid #cbd5e1',
-                            borderRadius: '8px',
-                            padding: '0.58rem 0.75rem',
-                            fontSize: '0.88rem',
                             backgroundColor: '#ffffff',
                             color: '#0f172a',
                             outline: 'none',

@@ -125,6 +125,25 @@ export async function executeRecaptchaEnterprise(action: string): Promise<string
     });
 }
 
+const verifyCallable = httpsCallable<
+    { token: string; recaptchaAction: string },
+    { success: boolean; score: number; action: string }
+>(functions, 'verifyRecaptchaAssessment');
+
+const preVerifyCache = new Map<
+    string,
+    { promise: Promise<{ success: boolean; score: number }>; createdAt: number }
+>();
+
+/**
+ * Silently warms up the isolated reCAPTCHA Enterprise iframe on component mount
+ * so first-click OTP dispatch has zero script-loading delay.
+ */
+export function warmupRecaptchaEnterprise(): void {
+    if (typeof window === 'undefined') return;
+    void ensureEnterpriseIframe().catch(() => {});
+}
+
 /**
  * Generates a reCAPTCHA Enterprise token for the given action and verifies it
  * via the verifyRecaptchaAssessment Firebase Cloud Function.
@@ -133,12 +152,7 @@ export async function verifyRecaptcha(
     action: string
 ): Promise<{ success: boolean; score: number }> {
     const token = await executeRecaptchaEnterprise(action);
-    const verifyFn = httpsCallable<
-        { token: string; recaptchaAction: string },
-        { success: boolean; score: number; action: string }
-    >(functions, 'verifyRecaptchaAssessment');
-
-    const result = await verifyFn({ token, recaptchaAction: action });
+    const result = await verifyCallable({ token, recaptchaAction: action });
     if (!result.data?.success) {
         throw new Error('Security verification failed. Please try again.');
     }
@@ -147,4 +161,37 @@ export async function verifyRecaptcha(
         success: true,
         score: result.data.score,
     };
+}
+
+/**
+ * Pre-executes and validates a reCAPTCHA Enterprise assessment while the user
+ * completes form input so submission runs in under 1 second.
+ */
+export function preVerifyRecaptcha(action: string): void {
+    if (typeof window === 'undefined') return;
+    const existing = preVerifyCache.get(action);
+    if (existing && Date.now() - existing.createdAt < 75000) {
+        return;
+    }
+    const promise = verifyRecaptcha(action).catch((err) => {
+        preVerifyCache.delete(action);
+        throw err;
+    });
+    preVerifyCache.set(action, { promise, createdAt: Date.now() });
+}
+
+/**
+ * Uses a pre-verified assessment if fresh (< 75s), otherwise verifies immediately.
+ */
+export async function consumeOrVerifyRecaptcha(
+    action: string
+): Promise<{ success: boolean; score: number }> {
+    const cached = preVerifyCache.get(action);
+    if (cached) {
+        preVerifyCache.delete(action);
+        if (Date.now() - cached.createdAt < 75000) {
+            return await cached.promise;
+        }
+    }
+    return verifyRecaptcha(action);
 }
