@@ -123,7 +123,7 @@ gtag('config', '${GA_MEASUREMENT_ID}');
                 {/* Google reCAPTCHA Enterprise */}
                 <script
                     async
-                    src="https://www.google.com/recaptcha/enterprise.js?render=6LdsLj4uAAAAABK8ZlyzdRAD-KXWgxLxPi-KxFw-"
+                    src="https://www.google.com/recaptcha/enterprise.js?render=6LdwLj4uAAAAAKpDjkPXi1N66YObAWLE5zhbt-1J"
                 />
                 {/* End Google reCAPTCHA Enterprise */}
             </head>

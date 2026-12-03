@@ -3561,7 +3561,7 @@ export const magicCheckoutShippingInfo = onRequest(
 
 const RECAPTCHA_PROJECT_ID = "munch-tokri";
 const RECAPTCHA_SITE_KEY =
-  "6LdsLj4uAAAAABK8ZlyzdRAD-KXWgxLxPi-KxFw-";
+  "6LdwLj4uAAAAAKpDjkPXi1N66YObAWLE5zhbt-1J";
 const MIN_RECAPTCHA_SCORE = 0.3;
 
 let recaptchaClient: RecaptchaEnterpriseServiceClient | null = null;

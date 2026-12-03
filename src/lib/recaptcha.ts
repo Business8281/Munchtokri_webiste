@@ -3,7 +3,7 @@
 import { httpsCallable } from 'firebase/functions';
 import { functions } from './firebase';
 
-export const RECAPTCHA_SITE_KEY = '6LdsLj4uAAAAABK8ZlyzdRAD-KXWgxLxPi-KxFw-';
+export const RECAPTCHA_SITE_KEY = '6LdwLj4uAAAAAKpDjkPXi1N66YObAWLE5zhbt-1J';
 const RECAPTCHA_SCRIPT_SRC = `https://www.google.com/recaptcha/enterprise.js?render=${RECAPTCHA_SITE_KEY}`;
 
 interface GrecaptchaEnterprise {
@@ -18,27 +18,39 @@ declare global {
             render?: (...args: unknown[]) => unknown;
         };
         __mtRecaptchaEnterprise?: GrecaptchaEnterprise;
+        ___grecaptcha_cfg?: {
+            render?: unknown[];
+            [key: string]: unknown;
+        };
     }
 }
 
 let scriptLoadPromise: Promise<GrecaptchaEnterprise> | null = null;
 
 /**
- * Resolves the reCAPTCHA Enterprise client, preserving a cached handle across
- * any Firebase RecaptchaVerifier api.js overwrites of window.grecaptcha.
+ * Resolves the reCAPTCHA Enterprise client, ensuring the SCORE site key is loaded
+ * in ___grecaptcha_cfg even if Firebase RecaptchaVerifier also loaded api.js.
  */
-async function getEnterpriseClient(): Promise<GrecaptchaEnterprise> {
+async function getEnterpriseClient(forceReload = false): Promise<GrecaptchaEnterprise> {
     if (typeof window === 'undefined') {
         throw new Error('reCAPTCHA Enterprise can only run in the browser.');
     }
 
-    if (window.grecaptcha?.enterprise?.execute) {
-        window.__mtRecaptchaEnterprise = window.grecaptcha.enterprise;
-        return window.grecaptcha.enterprise;
+    const cfgRender = window.___grecaptcha_cfg?.render;
+    const isKeyRegistered = Array.isArray(cfgRender) && cfgRender.includes(RECAPTCHA_SITE_KEY);
+
+    if (!forceReload && isKeyRegistered) {
+        if (window.grecaptcha?.enterprise?.execute) {
+            window.__mtRecaptchaEnterprise = window.grecaptcha.enterprise;
+            return window.grecaptcha.enterprise;
+        }
+        if (window.__mtRecaptchaEnterprise?.execute) {
+            return window.__mtRecaptchaEnterprise;
+        }
     }
 
-    if (window.__mtRecaptchaEnterprise?.execute) {
-        return window.__mtRecaptchaEnterprise;
+    if (forceReload) {
+        scriptLoadPromise = null;
     }
 
     if (!scriptLoadPromise) {
@@ -47,13 +59,15 @@ async function getEnterpriseClient(): Promise<GrecaptchaEnterprise> {
             const startedAt = Date.now();
 
             const checkReady = () => {
-                if (window.grecaptcha?.enterprise?.execute) {
-                    window.__mtRecaptchaEnterprise = window.grecaptcha.enterprise;
-                    resolve(window.grecaptcha.enterprise);
-                    return true;
-                }
-                if (window.__mtRecaptchaEnterprise?.execute) {
-                    resolve(window.__mtRecaptchaEnterprise);
+                const renderList = window.___grecaptcha_cfg?.render;
+                const registered = Array.isArray(renderList) && renderList.includes(RECAPTCHA_SITE_KEY);
+                const client = window.grecaptcha?.enterprise?.execute
+                    ? window.grecaptcha.enterprise
+                    : window.__mtRecaptchaEnterprise;
+
+                if (registered && client?.execute) {
+                    window.__mtRecaptchaEnterprise = client;
+                    resolve(client);
                     return true;
                 }
                 return false;
@@ -65,9 +79,11 @@ async function getEnterpriseClient(): Promise<GrecaptchaEnterprise> {
                 'script[src*="recaptcha/enterprise.js"]'
             );
 
-            if (!existingScript || !window.grecaptcha?.enterprise) {
+            if (forceReload || !existingScript || !window.grecaptcha?.enterprise) {
                 const script = document.createElement('script');
-                script.src = RECAPTCHA_SCRIPT_SRC;
+                script.src = forceReload
+                    ? `${RECAPTCHA_SCRIPT_SRC}&t=${Date.now()}`
+                    : RECAPTCHA_SCRIPT_SRC;
                 script.async = true;
                 script.defer = true;
                 script.onerror = () => {
@@ -96,22 +112,33 @@ async function getEnterpriseClient(): Promise<GrecaptchaEnterprise> {
  * Executes a client-side reCAPTCHA Enterprise check and returns a one-time token.
  */
 export async function executeRecaptchaEnterprise(action: string): Promise<string> {
-    const enterprise = await getEnterpriseClient();
-
-    return new Promise<string>((resolve, reject) => {
-        enterprise.ready(async () => {
-            try {
-                const token = await enterprise.execute(RECAPTCHA_SITE_KEY, { action });
-                if (!token) {
-                    reject(new Error('Empty reCAPTCHA token generated.'));
-                    return;
+    const runExecute = async (forceReload: boolean): Promise<string> => {
+        const enterprise = await getEnterpriseClient(forceReload);
+        return new Promise<string>((resolve, reject) => {
+            enterprise.ready(async () => {
+                try {
+                    const token = await enterprise.execute(RECAPTCHA_SITE_KEY, { action });
+                    if (!token) {
+                        reject(new Error('Empty reCAPTCHA token generated.'));
+                        return;
+                    }
+                    resolve(token);
+                } catch (error) {
+                    reject(error);
                 }
-                resolve(token);
-            } catch (error) {
-                reject(error);
-            }
+            });
         });
-    });
+    };
+
+    try {
+        return await runExecute(false);
+    } catch (firstError) {
+        const msg = String((firstError as Error)?.message || firstError || '');
+        if (msg.includes('not loaded in api.js') || msg.includes('Invalid site key')) {
+            return await runExecute(true);
+        }
+        throw firstError;
+    }
 }
 
 /**
