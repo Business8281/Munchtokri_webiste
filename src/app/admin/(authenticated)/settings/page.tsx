@@ -71,6 +71,7 @@ export default function SettingsPage() {
     const [loadingSettings, setLoadingSettings] = useState(true);
     const [savingSettings, setSavingSettings] = useState(false);
     const [settingsMessage, setSettingsMessage] = useState('');
+    const [savedSnapshot, setSavedSnapshot] = useState<string>('');
 
     // Staff Management State
     const [staffList, setStaffList] = useState<AdminUserData[]>([]);
@@ -92,13 +93,15 @@ export default function SettingsPage() {
                         data.enablePartialCOD === true ||
                         (data.enablePartialCOD === undefined && data.enableCOD !== false)
                     );
-                    setSettings({
+                    const normalized: StoreSettings = {
                         ...data,
                         enablePartialCOD: isPartial,
                         enableFullCOD: isFull,
                         enableCOD: isPartial || isFull,
                         codMode: isFull ? 'full' : isPartial ? 'partial' : 'none',
-                    });
+                    };
+                    setSettings(normalized);
+                    setSavedSnapshot(JSON.stringify(normalized));
                 } else {
                     console.log("No such document! Using defaults.");
                 }
@@ -150,7 +153,7 @@ export default function SettingsPage() {
         try {
             const isFull = Boolean(settings.enableFullCOD);
             const isPartial = !isFull && Boolean(settings.enablePartialCOD);
-            const dataToSave = {
+            const dataToSave: StoreSettings = {
                 ...settings,
                 enablePartialCOD: isPartial,
                 enableFullCOD: isFull,
@@ -161,6 +164,8 @@ export default function SettingsPage() {
                 codPrice: settings.codPrice === '' ? 0 : Number(settings.codPrice),
             };
             await setDoc(doc(adminDb, 'settings', 'store'), dataToSave, { merge: true });
+            setSettings(dataToSave);
+            setSavedSnapshot(JSON.stringify(dataToSave));
             setSettingsMessage('Settings saved successfully!');
             setTimeout(() => setSettingsMessage(''), 3000);
         } catch (error) {
@@ -286,62 +291,85 @@ export default function SettingsPage() {
         return <div className={styles.statGrid}><div className={styles.statCard}>Loading settings...</div></div>;
     }
 
+    const hasUnsavedChanges = Boolean(savedSnapshot) && JSON.stringify(settings) !== savedSnapshot;
+
     return (
         <div className={styles.dashboardContent}>
-            <div className={styles.sectionHeader}>
-                <h2 className={styles.pageTitle}>Settings</h2>
-            </div>
+            <div className={styles.settingsStickyBar}>
+                <div className={styles.settingsHeaderRow}>
+                    <h2 className={styles.pageTitle} style={{ marginBottom: 0 }}>Settings</h2>
 
-            <div style={{ display: 'flex', gap: '2rem', marginBottom: '2rem', borderBottom: '1px solid #eee' }}>
-                <button
-                    onClick={() => setActiveTab('general')}
-                    style={{
-                        padding: '1rem 0',
-                        background: 'none',
-                        border: 'none',
-                        borderBottom: activeTab === 'general' ? '2px solid var(--primary)' : '2px solid transparent',
-                        color: activeTab === 'general' ? 'var(--primary)' : 'var(--text-secondary)',
-                        fontWeight: activeTab === 'general' ? '600' : '500',
-                        cursor: 'pointer',
-                        fontSize: '1rem'
-                    }}
-                >
-                    Store Settings
-                </button>
-                {user?.role === 'admin' && canDelete && (
-                    <button
-                        onClick={() => setActiveTab('staff')}
-                        style={{
-                            padding: '1rem 0',
-                            background: 'none',
-                            border: 'none',
-                            borderBottom: activeTab === 'staff' ? '2px solid var(--primary)' : '2px solid transparent',
-                            color: activeTab === 'staff' ? 'var(--primary)' : 'var(--text-secondary)',
-                            fontWeight: activeTab === 'staff' ? '600' : '500',
-                            cursor: 'pointer',
-                            fontSize: '1rem'
-                        }}
-                    >
-                        Staff Management
-                    </button>
-                )}
-            </div>
-
-            {activeTab === 'general' && (
-                <>
-                    <div className={styles.sectionHeader} style={{ justifyContent: 'flex-end', marginTop: '-1rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                            {settingsMessage && <span style={{ color: settingsMessage.includes('failed') ? 'red' : 'green', fontSize: '0.9rem', fontWeight: '500' }}>{settingsMessage}</span>}
+                    {activeTab === 'general' && (
+                        <div className={styles.settingsActions}>
+                            {hasUnsavedChanges && !settingsMessage && (
+                                <span className={styles.unsavedBadge}>
+                                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#d97706' }} />
+                                    Unsaved changes
+                                </span>
+                            )}
+                            {settingsMessage && (
+                                <span style={{
+                                    color: settingsMessage.toLowerCase().includes('fail') ? '#dc2626' : '#16a34a',
+                                    fontSize: '0.88rem',
+                                    fontWeight: 600,
+                                    background: settingsMessage.toLowerCase().includes('fail') ? '#fef2f2' : '#f0fdf4',
+                                    border: `1px solid ${settingsMessage.toLowerCase().includes('fail') ? '#fecaca' : '#bbf7d0'}`,
+                                    padding: '0.35rem 0.75rem',
+                                    borderRadius: '9999px',
+                                }}>
+                                    {settingsMessage}
+                                </span>
+                            )}
                             <button
-                                className={styles.viewBtn}
+                                type="button"
+                                className={styles.settingsSaveBtn}
                                 onClick={handleSaveSettings}
                                 disabled={savingSettings}
-                                style={{ background: 'var(--primary)', color: 'white', padding: '0.6rem 1.5rem', borderRadius: '8px' }}
                             >
                                 {savingSettings ? 'Saving...' : 'Save Changes'}
                             </button>
                         </div>
-                    </div>
+                    )}
+                </div>
+
+                <div className={styles.settingsTabsRow}>
+                    <button
+                        onClick={() => setActiveTab('general')}
+                        style={{
+                            padding: '0.85rem 0',
+                            background: 'none',
+                            border: 'none',
+                            borderBottom: activeTab === 'general' ? '2px solid var(--primary)' : '2px solid transparent',
+                            color: activeTab === 'general' ? 'var(--primary)' : 'var(--text-secondary)',
+                            fontWeight: activeTab === 'general' ? '600' : '500',
+                            cursor: 'pointer',
+                            fontSize: '1rem'
+                        }}
+                    >
+                        Store Settings
+                    </button>
+                    {user?.role === 'admin' && canDelete && (
+                        <button
+                            onClick={() => setActiveTab('staff')}
+                            style={{
+                                padding: '0.85rem 0',
+                                background: 'none',
+                                border: 'none',
+                                borderBottom: activeTab === 'staff' ? '2px solid var(--primary)' : '2px solid transparent',
+                                color: activeTab === 'staff' ? 'var(--primary)' : 'var(--text-secondary)',
+                                fontWeight: activeTab === 'staff' ? '600' : '500',
+                                cursor: 'pointer',
+                                fontSize: '1rem'
+                            }}
+                        >
+                            Staff Management
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {activeTab === 'general' && (
+                <>
                     <div className={styles.statGrid}>
                         <div className={styles.statCard} style={{ gridColumn: 'span 4' }}>
                             <h3 style={{ marginBottom: '1.5rem', color: 'var(--text-primary)' }}>General Information</h3>

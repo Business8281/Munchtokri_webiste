@@ -327,3 +327,79 @@
 .analyticsBannerBtn:hover {
     opacity: 0.9;
 }
+
+.settingsStickyBar {
+    position: sticky;
+    top: -1.5rem;
+    z-index: 50;
+    background: #f4f7f6;
+    margin: -2rem -2rem 1.75rem -2rem;
+    padding: 1.5rem 2rem 0 2rem;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.settingsHeaderRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.settingsActions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.settingsSaveBtn {
+    background: var(--primary);
+    color: white;
+    padding: 0.65rem 1.5rem;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95rem;
+    font-family: inherit;
+    transition: opacity 0.2s, transform 0.1s;
+    box-shadow: 0 2px 6px rgba(0, 128, 128, 0.2);
+}
+
+.settingsSaveBtn:hover:not(:disabled) {
+    opacity: 0.92;
+}
+
+.settingsSaveBtn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.unsavedBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 9999px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.settingsTabsRow {
+    display: flex;
+    gap: 2rem;
+}
+
+@media (max-width: 640px) {
+    .settingsStickyBar {
+        top: -1rem;
+        margin: -1rem -1rem 1.25rem -1rem;
+        padding: 1rem 1rem 0 1rem;
+    }
+}
