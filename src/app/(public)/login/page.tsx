@@ -10,6 +10,7 @@ import { Toaster, toast } from 'react-hot-toast';
 import { ShieldCheck } from 'lucide-react';
 import { auth, db, googleProvider } from '@/lib/firebase';
 import Button from '@/components/ui/Button/Button';
+import PhoneOtpAuth from '@/components/auth/PhoneOtpAuth';
 import styles from './auth.module.css';
 
 function LoginContent() {
@@ -115,7 +116,21 @@ function LoginContent() {
                     </div>
                 )}
 
-                <div className={styles.socialAuth}>
+                <div className={styles.socialAuth} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <PhoneOtpAuth
+                        ctaLabel="Send OTP"
+                        onSuccess={() => {
+                            toast.success('Welcome to Munch Tokri!');
+                            setTimeout(() => router.push(redirect || '/'), 800);
+                        }}
+                    />
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', width: '100%' }}>
+                        <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.06em' }}>OR</span>
+                        <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                    </div>
+
                     <Button
                         onClick={handleGoogleLogin}
                         className={styles.socialBtn}

@@ -23,6 +23,9 @@ import "jspdf-autotable";
 import axios from "axios";
 import Razorpay from "razorpay";
 import * as crypto from "crypto";
+import {
+  RecaptchaEnterpriseServiceClient,
+} from "@google-cloud/recaptcha-enterprise";
 
 admin.initializeApp();
 try {
@@ -3531,4 +3534,116 @@ export const magicCheckoutShippingInfo = onRequest(
   }
 );
 
+const RECAPTCHA_PROJECT_ID = "munch-tokri";
+const RECAPTCHA_SITE_KEY =
+  "6LdsLj4uAAAAABK8ZlyzdRAD-KXWgxLxPi-KxFw-";
+const MIN_RECAPTCHA_SCORE = 0.3;
+
+let recaptchaClient: RecaptchaEnterpriseServiceClient | null = null;
+const getRecaptchaClient = (): RecaptchaEnterpriseServiceClient => {
+  if (!recaptchaClient) {
+    recaptchaClient = new RecaptchaEnterpriseServiceClient();
+  }
+  return recaptchaClient;
+};
+
+/**
+ * Verifies a reCAPTCHA Enterprise token on the server using
+ * RecaptchaEnterpriseServiceClient.createAssessment.
+ */
+export const verifyRecaptchaAssessment = onCall(
+  { region: "asia-south1", invoker: "public", cors: true },
+  async (request) => {
+    const token =
+      typeof request.data?.token === "string" ? request.data.token.trim() : "";
+    const recaptchaAction =
+      typeof request.data?.recaptchaAction === "string" ?
+        request.data.recaptchaAction.trim() :
+        "";
+
+    if (!token) {
+      throw new HttpsError(
+        "invalid-argument",
+        "reCAPTCHA token is required"
+      );
+    }
+
+    if (!recaptchaAction) {
+      throw new HttpsError(
+        "invalid-argument",
+        "reCAPTCHA action is required"
+      );
+    }
+
+    try {
+      const client = getRecaptchaClient();
+      const projectPath = client.projectPath(RECAPTCHA_PROJECT_ID);
+
+      const [response] = await client.createAssessment({
+        assessment: {
+          event: {
+            token,
+            siteKey: RECAPTCHA_SITE_KEY,
+          },
+        },
+        parent: projectPath,
+      });
+
+      if (!response.tokenProperties?.valid) {
+        const reason =
+          response.tokenProperties?.invalidReason || "UNKNOWN_INVALID_REASON";
+        console.warn(
+          `reCAPTCHA invalid token for ${recaptchaAction}: ${reason}`
+        );
+        throw new HttpsError(
+          "permission-denied",
+          `Security verification failed (${reason}). Please retry.`
+        );
+      }
+
+      if (response.tokenProperties?.action !== recaptchaAction) {
+        console.warn(
+          "reCAPTCHA action mismatch:",
+          response.tokenProperties?.action,
+          "!==",
+          recaptchaAction
+        );
+        throw new HttpsError(
+          "permission-denied",
+          "Security verification action mismatch. Please retry."
+        );
+      }
+
+      const score = response.riskAnalysis?.score ?? 0;
+      const reasons = response.riskAnalysis?.reasons || [];
+      console.log(
+        `reCAPTCHA score for ${recaptchaAction}: ${score}`,
+        reasons
+      );
+
+      if (score < MIN_RECAPTCHA_SCORE) {
+        throw new HttpsError(
+          "permission-denied",
+          "Request blocked by automated abuse protection. Please try again."
+        );
+      }
+
+      return {
+        success: true,
+        score,
+        action: recaptchaAction,
+      };
+    } catch (error: unknown) {
+      if (error instanceof HttpsError) {
+        throw error;
+      }
+      const err = error as Error;
+      console.error("verifyRecaptchaAssessment error:", err);
+      throw new HttpsError(
+        "internal",
+        err.message || "Failed to verify reCAPTCHA assessment"
+      );
+    }
+  }
+);
 

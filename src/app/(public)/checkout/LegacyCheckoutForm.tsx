@@ -22,6 +22,7 @@ import {
     getOrderTotal,
 } from '@/lib/constants';
 import { tracker } from '@/lib/analytics/tracker';
+import { verifyRecaptcha } from '@/lib/recaptcha';
 import styles from './checkout.module.css';
 
 const loadScript = (src: string): Promise<boolean> =>
@@ -128,10 +129,14 @@ export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnl
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
                 setUserId(currentUser.uid);
+                const normalizedPhone = currentUser.phoneNumber
+                    ? currentUser.phoneNumber.replace(/^\+91/, '').replace(/\D/g, '').slice(-10)
+                    : '';
                 setFormData(prev => ({
                     ...prev,
                     fullName: prev.fullName || currentUser.displayName || '',
                     email: prev.email || currentUser.email || '',
+                    mobile: prev.mobile || normalizedPhone,
                 }));
             } else {
                 setUserId(null);
@@ -709,6 +714,7 @@ export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnl
         // ── 100% Full COD (Old Method — Direct Order Placement without Razorpay) ─────────────────
         if (fullCodOnly) {
             try {
+                await verifyRecaptcha('FULL_COD_ORDER');
                 const resolvedCustomerEmail = formData.email.trim() || auth.currentUser?.email || `${formData.mobile.replace(/\D/g, '')}@munchtokri.in`;
                 const result = await addOrder({
                     userId: userId || undefined,
@@ -750,7 +756,8 @@ export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnl
                 router.push(`/checkout/success?orderNumber=${result.orderNumber}`);
             } catch (err) {
                 console.error('Failed to place 100% COD order:', err);
-                showNotification('Failed to place COD order. Please try again.', 'error', {
+                const errMsg = (err as Error)?.message || 'Failed to place COD order. Please try again.';
+                showNotification(errMsg, 'error', {
                     title: 'Order Error',
                 });
                 setIsSubmitting(false);

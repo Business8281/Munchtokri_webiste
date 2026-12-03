@@ -14,6 +14,7 @@ import { useNotification } from '@/contexts/NotificationContext';
 import RazorpayMagicCheckoutWidget from '@/components/ui/RazorpayMagicCheckoutWidget/RazorpayMagicCheckoutWidget';
 import InfluencerCouponPanel, { AppliedInfluencerCoupon } from './InfluencerCouponPanel';
 import LegacyCheckoutForm from './LegacyCheckoutForm';
+import PhoneOtpAuth from '@/components/auth/PhoneOtpAuth';
 import {
     ShoppingBag,
     ShieldCheck,
@@ -158,9 +159,25 @@ function CheckoutContent() {
                             <h1 style={{ margin: '0 0 0.6rem', fontSize: '1.5rem', fontWeight: 800, color: '#0f172a' }}>
                                 Login Required to Place COD Order
                             </h1>
-                            <p style={{ margin: '0 0 1.5rem', fontSize: '0.95rem', color: '#475569', lineHeight: 1.55 }}>
-                                Please sign in with your Google account to verify your identity, enter your full delivery details, and confirm your <strong>100% Cash on Delivery</strong> order ({cartItems.length} {cartItems.length === 1 ? 'item' : 'items'} • ₹{cartTotal.toFixed(2)}).
+                            <p style={{ margin: '0 0 1.25rem', fontSize: '0.95rem', color: '#475569', lineHeight: 1.55 }}>
+                                Please verify your mobile number via OTP or sign in with Google to confirm your identity, enter your full delivery details, and place your <strong>100% Cash on Delivery</strong> order ({cartItems.length} {cartItems.length === 1 ? 'item' : 'items'} • ₹{cartTotal.toFixed(2)}).
                             </p>
+
+                            <div style={{ marginBottom: '1rem' }}>
+                                <PhoneOtpAuth
+                                    compact
+                                    ctaLabel="Send OTP & Continue"
+                                    onSuccess={(loggedInUser) => {
+                                        setAuthUser(loggedInUser);
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '0.85rem 0' }}>
+                                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', letterSpacing: '0.06em' }}>OR</span>
+                                <div style={{ flex: 1, height: '1px', backgroundColor: '#e2e8f0' }} />
+                            </div>
 
                             <button
                                 type="button"

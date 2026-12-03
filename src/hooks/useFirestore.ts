@@ -228,7 +228,12 @@ export const useReviews = (productId: string) => {
 
 // ── useOrders ──────────────────────────────────────────────────────────────
 
-export const useOrders = (userId?: string | null, isAdmin: boolean = false, userEmail?: string | null) => {
+export const useOrders = (
+    userId?: string | null,
+    isAdmin: boolean = false,
+    userEmail?: string | null,
+    userPhone?: string | null
+) => {
     const { db } = useFirebase();
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
@@ -350,10 +355,43 @@ export const useOrders = (userId?: string | null, isAdmin: boolean = false, user
             }
         }
 
+        if (userPhone) {
+            const digitsOnly = userPhone.replace(/\D/g, '');
+            const clean10Digit = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
+            const phoneCandidates = Array.from(
+                new Set([userPhone.trim(), clean10Digit, clean10Digit ? `+91${clean10Digit}` : ''].filter(Boolean))
+            );
+
+            phoneCandidates.forEach((candidatePhone) => {
+                const qPhone = query(
+                    collection(db, 'orders'),
+                    where('shippingDetails.mobile', '==', candidatePhone)
+                );
+                unsubscribes.push(
+                    onSnapshot(
+                        qPhone,
+                        (snapshot) => {
+                            snapshot.docs.forEach(docSnap => {
+                                const data = docSnap.data();
+                                orderMap.set(docSnap.id, { id: docSnap.id, ...data } as Order);
+                                if (userId && !data.userId) {
+                                    try {
+                                        updateDoc(docSnap.ref, { userId });
+                                    } catch (_) {}
+                                }
+                            });
+                            updateCombinedOrders();
+                        },
+                        () => {}
+                    )
+                );
+            });
+        }
+
         return () => {
             unsubscribes.forEach(unsub => unsub());
         };
-    }, [db, userId, isAdmin, userEmail]);
+    }, [db, userId, isAdmin, userEmail, userPhone]);
 
     const addOrder = useCallback(
         async (order: Omit<Order, 'id'>) => {

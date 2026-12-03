@@ -120,6 +120,12 @@ gtag('config', '${GA_MEASUREMENT_ID}');
                     `
                 }} />
                 {/* End Google Analytics */}
+                {/* Google reCAPTCHA Enterprise */}
+                <script
+                    async
+                    src="https://www.google.com/recaptcha/enterprise.js?render=6LdsLj4uAAAAABK8ZlyzdRAD-KXWgxLxPi-KxFw-"
+                />
+                {/* End Google reCAPTCHA Enterprise */}
             </head>
             <body className={`${inter.variable} ${outfit.variable} ${playfair.variable}`}>
                 <Providers>
