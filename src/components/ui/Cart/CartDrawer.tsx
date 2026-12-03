@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, Trash2, Plus, Minus, ShoppingBag, Pencil, Truck } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, Pencil, Truck, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { useCart } from '@/contexts/CartContext';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 import Button from '../Button/Button';
 import RazorpayMagicCheckoutWidget from '../RazorpayMagicCheckoutWidget/RazorpayMagicCheckoutWidget';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
@@ -18,34 +17,8 @@ export default function CartDrawer() {
     const router = useRouter();
     const { isCartOpen, setIsCartOpen, cartItems, updateQuantity, removeFromCart, cartTotal, cartCount } = useCart();
     const { openMagicCheckout, isLoading: isMagicCheckoutLoading } = useMagicCheckout();
+    const { settings: storeSettings, loading: settingsLoading } = useStoreSettings();
     const drawerRef = useRef<HTMLDivElement>(null);
-
-    const [storeSettings, setStoreSettings] = useState({
-        shippingRate: 80,
-        freeShippingThreshold: 450,
-        codPrice: 50,
-        enableCOD: true,
-    });
-
-    useEffect(() => {
-        const fetchStoreSettings = async () => {
-            try {
-                const snap = await getDoc(doc(db, 'settings', 'store'));
-                if (snap.exists()) {
-                    const data = snap.data();
-                    setStoreSettings({
-                        shippingRate: data.shippingRate !== undefined ? Number(data.shippingRate) : 80,
-                        freeShippingThreshold: data.freeShippingThreshold !== undefined ? Number(data.freeShippingThreshold) : 450,
-                        codPrice: data.codPrice !== undefined ? Number(data.codPrice) : 50,
-                        enableCOD: data.enableCOD !== false,
-                    });
-                }
-            } catch (err) {
-                // Keep default business rules
-            }
-        };
-        fetchStoreSettings();
-    }, []);
 
     const isCustomMixItem = (item: typeof cartItems[0]) => {
         const cat = item.category?.toLowerCase();
@@ -225,8 +198,92 @@ export default function CartDrawer() {
 
                 {cartItems.length > 0 && (
                     <div className={styles.footer}>
+                        {settingsLoading ? (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '1rem', color: '#64748b' }}>
+                                <Loader2 className="animate-spin" size={18} />
+                                <span>Loading checkout options...</span>
+                            </div>
+                        ) : storeSettings.codMode === 'full' ? (
+                            (() => {
+                                const isFreeShipping = !storeSettings.enableFlatRateShipping || cartTotal >= storeSettings.freeShippingThreshold;
+                                const shippingFee = isFreeShipping ? 0 : storeSettings.shippingRate;
+                                const codExtra = storeSettings.codPrice || 0;
+                                const fullCodTotal = cartTotal + shippingFee + codExtra;
+
+                                return (
+                                    <>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#64748b', marginBottom: '0.25rem' }}>
+                                            <span>Subtotal</span>
+                                            <span>₹{cartTotal.toFixed(2)}</span>
+                                        </div>
+
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#64748b', marginBottom: '0.25rem' }}>
+                                            <span>Delivery Fee</span>
+                                            <span style={{ color: isFreeShipping ? '#16a34a' : '#0f172a', fontWeight: isFreeShipping ? 700 : 600 }}>
+                                                {isFreeShipping ? 'FREE' : `+ ₹${shippingFee.toFixed(2)}`}
+                                            </span>
+                                        </div>
+
+                                        {codExtra > 0 && (
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#64748b', marginBottom: '0.35rem' }}>
+                                                <span>COD Extra Charge</span>
+                                                <span>+ ₹{codExtra.toFixed(2)}</span>
+                                            </div>
+                                        )}
+
+                                        <div className={styles.totals} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem', marginTop: '0.2rem', marginBottom: '0.35rem' }}>
+                                            <span>Total (100% COD)</span>
+                                            <span>₹{fullCodTotal.toFixed(2)}</span>
+                                        </div>
+
+                                        <div style={{
+                                            margin: '0.35rem 0 0.75rem 0',
+                                            padding: '0.45rem 0.65rem',
+                                            backgroundColor: '#fffbeb',
+                                            border: '1px solid #fcd34d',
+                                            borderRadius: '6px',
+                                            fontSize: '0.78rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'space-between',
+                                            color: '#92400e',
+                                        }}>
+                                            <span>💵 100% Cash on Delivery</span>
+                                            <span style={{ fontWeight: 700 }}>Login + Full Address Required</span>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setIsCartOpen(false);
+                                                router.push('/checkout');
+                                            }}
+                                            style={{
+                                                width: '100%',
+                                                padding: '0.85rem 1rem',
+                                                backgroundColor: 'var(--primary, #0d9488)',
+                                                border: 'none',
+                                                borderRadius: '8px',
+                                                color: '#ffffff',
+                                                fontWeight: 700,
+                                                fontSize: '0.95rem',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                gap: '0.5rem',
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            <Truck size={18} />
+                                            Proceed to COD Checkout
+                                        </button>
+                                    </>
+                                );
+                            })()
+                        ) : (
+                        <>
                         {(() => {
-                            const isFreeShipping = cartTotal >= storeSettings.freeShippingThreshold;
+                            const isFreeShipping = !storeSettings.enableFlatRateShipping || cartTotal >= storeSettings.freeShippingThreshold;
                             const shippingFee = isFreeShipping ? 0 : storeSettings.shippingRate;
                             const onlineTotal = cartTotal + shippingFee;
 
@@ -282,11 +339,11 @@ export default function CartDrawer() {
                             );
                         })()}
 
-                        {/* Transparent COD Breakdown & Action */}
-                        {(() => {
-                            const isFreeShipping = cartTotal >= storeSettings.freeShippingThreshold;
+                        {/* Transparent COD Breakdown & Action (Partial COD Mode) */}
+                        {storeSettings.codMode === 'partial' && (() => {
+                            const isFreeShipping = !storeSettings.enableFlatRateShipping || cartTotal >= storeSettings.freeShippingThreshold;
                             const shippingFee = isFreeShipping ? 0 : storeSettings.shippingRate;
-                            const codExtra = storeSettings.enableCOD ? storeSettings.codPrice : 0;
+                            const codExtra = storeSettings.codPrice;
                             const totalCodAmount = cartTotal + shippingFee + codExtra;
                             const codAdvance = Math.max(1, Math.round(totalCodAmount * 0.20 * 100) / 100);
                             const codBalance = Math.max(0, Math.round((totalCodAmount - codAdvance) * 100) / 100);
@@ -330,40 +387,40 @@ export default function CartDrawer() {
                                         </div>
                                     </div>
 
-                                    {storeSettings.enableCOD && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setIsCartOpen(false);
-                                                openMagicCheckout({ isCod: true });
-                                            }}
-                                            disabled={isMagicCheckoutLoading}
-                                            style={{
-                                                width: '100%',
-                                                marginTop: '0.25rem',
-                                                padding: '0.75rem 1rem',
-                                                backgroundColor: '#ffffff',
-                                                border: '2px solid #ef4444',
-                                                borderRadius: '8px',
-                                                color: '#ef4444',
-                                                fontWeight: 700,
-                                                fontSize: '0.88rem',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                gap: '0.5rem',
-                                                cursor: isMagicCheckoutLoading ? 'not-allowed' : 'pointer',
-                                                opacity: isMagicCheckoutLoading ? 0.7 : 1,
-                                                transition: 'all 0.2s ease',
-                                            }}
-                                        >
-                                            <Truck size={18} />
-                                            Cash on Delivery (Pay ₹{codAdvance.toFixed(2)} Advance)
-                                        </button>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIsCartOpen(false);
+                                            openMagicCheckout({ isCod: true });
+                                        }}
+                                        disabled={isMagicCheckoutLoading}
+                                        style={{
+                                            width: '100%',
+                                            marginTop: '0.25rem',
+                                            padding: '0.75rem 1rem',
+                                            backgroundColor: '#ffffff',
+                                            border: '2px solid #ef4444',
+                                            borderRadius: '8px',
+                                            color: '#ef4444',
+                                            fontWeight: 700,
+                                            fontSize: '0.88rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '0.5rem',
+                                            cursor: isMagicCheckoutLoading ? 'not-allowed' : 'pointer',
+                                            opacity: isMagicCheckoutLoading ? 0.7 : 1,
+                                            transition: 'all 0.2s ease',
+                                        }}
+                                    >
+                                        <Truck size={18} />
+                                        Cash on Delivery (Pay ₹{codAdvance.toFixed(2)} Advance)
+                                    </button>
                                 </>
                             );
                         })()}
+                        </>
+                        )}
                     </div>
                 )}
                 </div>

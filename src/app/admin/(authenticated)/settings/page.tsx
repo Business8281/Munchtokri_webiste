@@ -20,6 +20,9 @@ interface StoreSettings {
     businessHours: string;
     enableFlatRateShipping: boolean;
     enableCOD: boolean;
+    enablePartialCOD?: boolean;
+    enableFullCOD?: boolean;
+    codMode?: 'partial' | 'full' | 'none';
     codPrice: number | string;
     shippingRate: number | string;
     freeShippingThreshold: number | string;
@@ -50,6 +53,9 @@ export default function SettingsPage() {
         businessHours: '',
         enableFlatRateShipping: true,
         enableCOD: true,
+        enablePartialCOD: true,
+        enableFullCOD: false,
+        codMode: 'partial',
         codPrice: 0,
         shippingRate: 50,
         freeShippingThreshold: 350,
@@ -80,7 +86,19 @@ export default function SettingsPage() {
                 const docSnap = await getDoc(docRef);
 
                 if (docSnap.exists()) {
-                    setSettings(docSnap.data() as StoreSettings);
+                    const data = docSnap.data() as StoreSettings;
+                    const isFull = data.enableFullCOD === true;
+                    const isPartial = !isFull && (
+                        data.enablePartialCOD === true ||
+                        (data.enablePartialCOD === undefined && data.enableCOD !== false)
+                    );
+                    setSettings({
+                        ...data,
+                        enablePartialCOD: isPartial,
+                        enableFullCOD: isFull,
+                        enableCOD: isPartial || isFull,
+                        codMode: isFull ? 'full' : isPartial ? 'partial' : 'none',
+                    });
                 } else {
                     console.log("No such document! Using defaults.");
                 }
@@ -130,13 +148,19 @@ export default function SettingsPage() {
         setSavingSettings(true);
         setSettingsMessage('');
         try {
+            const isFull = Boolean(settings.enableFullCOD);
+            const isPartial = !isFull && Boolean(settings.enablePartialCOD);
             const dataToSave = {
                 ...settings,
+                enablePartialCOD: isPartial,
+                enableFullCOD: isFull,
+                enableCOD: isPartial || isFull,
+                codMode: isFull ? 'full' : isPartial ? 'partial' : 'none',
                 shippingRate: settings.shippingRate === '' ? 0 : Number(settings.shippingRate),
                 freeShippingThreshold: settings.freeShippingThreshold === '' ? 0 : Number(settings.freeShippingThreshold),
                 codPrice: settings.codPrice === '' ? 0 : Number(settings.codPrice),
             };
-            await setDoc(doc(adminDb, 'settings', 'store'), dataToSave);
+            await setDoc(doc(adminDb, 'settings', 'store'), dataToSave, { merge: true });
             setSettingsMessage('Settings saved successfully!');
             setTimeout(() => setSettingsMessage(''), 3000);
         } catch (error) {
@@ -145,6 +169,32 @@ export default function SettingsPage() {
         } finally {
             setSavingSettings(false);
         }
+    };
+
+    const handleCodModeToggle = (mode: 'partial' | 'full', enabled: boolean) => {
+        setSettings(prev => {
+            if (mode === 'partial') {
+                const nextPartial = enabled;
+                const nextFull = false;
+                return {
+                    ...prev,
+                    enablePartialCOD: nextPartial,
+                    enableFullCOD: nextFull,
+                    enableCOD: nextPartial,
+                    codMode: nextPartial ? 'partial' : 'none',
+                };
+            } else {
+                const nextFull = enabled;
+                const nextPartial = false;
+                return {
+                    ...prev,
+                    enableFullCOD: nextFull,
+                    enablePartialCOD: nextPartial,
+                    enableCOD: nextFull,
+                    codMode: nextFull ? 'full' : 'none',
+                };
+            }
+        });
     };
 
     const handleSettingsChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -496,30 +546,116 @@ export default function SettingsPage() {
                                         </div>
                                     )}
 
-                                    <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', fontSize: '0.95rem', fontWeight: '500' }}>
-                                        <input
-                                            type="checkbox"
-                                            name="enableCOD"
-                                            checked={settings.enableCOD}
-                                            onChange={handleSettingsChange}
-                                            style={{ width: '18px', height: '18px', accentColor: 'var(--secondary)' }}
-                                        /> Enable Cash on Delivery (COD)
-                                    </label>
-
-                                    {settings.enableCOD && (
-                                        <div className={styles.inputGrid}>
-                                            <div className={styles.inputGroup}>
-                                                <label>COD Extra Charge (₹)</label>
-                                                <input
-                                                    type="number"
-                                                    name="codPrice"
-                                                    value={settings.codPrice === 0 ? '' : settings.codPrice}
-                                                    onChange={handleSettingsChange}
-                                                    placeholder="50"
-                                                />
+                                    <div style={{
+                                        padding: '1.25rem',
+                                        borderRadius: '12px',
+                                        border: '1px solid #e2e8f0',
+                                        backgroundColor: '#f8fafc',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '1rem',
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                                            <div>
+                                                <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                                    Cash on Delivery (COD) Options
+                                                </h4>
+                                                <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                                    Only one COD mode can be enabled at a time. Enabling one automatically disables the other.
+                                                </p>
                                             </div>
+                                            <span style={{
+                                                padding: '0.3rem 0.75rem',
+                                                borderRadius: '9999px',
+                                                fontSize: '0.75rem',
+                                                fontWeight: 700,
+                                                backgroundColor: settings.enableFullCOD ? '#fef3c7' : settings.enablePartialCOD ? '#dcfce7' : '#fee2e2',
+                                                color: settings.enableFullCOD ? '#92400e' : settings.enablePartialCOD ? '#166534' : '#991b1b',
+                                                border: `1px solid ${settings.enableFullCOD ? '#fcd34d' : settings.enablePartialCOD ? '#86efac' : '#fca5a5'}`,
+                                            }}>
+                                                {settings.enableFullCOD
+                                                    ? 'ACTIVE: 100% FULL COD (OLD METHOD)'
+                                                    : settings.enablePartialCOD
+                                                        ? 'ACTIVE: 20% PARTIAL COD (MAGIC CHECKOUT)'
+                                                        : 'COD DISABLED'}
+                                            </span>
                                         </div>
-                                    )}
+
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.85rem' }}>
+                                            {/* Option 1: 20% Partial COD */}
+                                            <label style={{
+                                                display: 'flex',
+                                                alignItems: 'flex-start',
+                                                gap: '12px',
+                                                cursor: 'pointer',
+                                                padding: '0.9rem 1rem',
+                                                borderRadius: '10px',
+                                                backgroundColor: settings.enablePartialCOD ? '#f0fdf4' : '#ffffff',
+                                                border: settings.enablePartialCOD ? '2px solid #16a34a' : '1px solid #cbd5e1',
+                                                transition: 'all 0.15s ease',
+                                            }}>
+                                                <input
+                                                    type="checkbox"
+                                                    name="enablePartialCOD"
+                                                    checked={Boolean(settings.enablePartialCOD)}
+                                                    onChange={(e) => handleCodModeToggle('partial', e.target.checked)}
+                                                    style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#16a34a', flexShrink: 0 }}
+                                                />
+                                                <div>
+                                                    <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>
+                                                        Enable Partial COD (20% Advance)
+                                                    </div>
+                                                    <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem', lineHeight: 1.4 }}>
+                                                        Uses Razorpay Magic Checkout: customer pays 20% online &amp; 80% on delivery. Pay Online &amp; Buy Now buttons remain active.
+                                                    </div>
+                                                </div>
+                                            </label>
+
+                                            {/* Option 2: 100% Full COD */}
+                                            <label style={{
+                                                display: 'flex',
+                                                alignItems: 'flex-start',
+                                                gap: '12px',
+                                                cursor: 'pointer',
+                                                padding: '0.9rem 1rem',
+                                                borderRadius: '10px',
+                                                backgroundColor: settings.enableFullCOD ? '#fffbeb' : '#ffffff',
+                                                border: settings.enableFullCOD ? '2px solid #d97706' : '1px solid #cbd5e1',
+                                                transition: 'all 0.15s ease',
+                                            }}>
+                                                <input
+                                                    type="checkbox"
+                                                    name="enableFullCOD"
+                                                    checked={Boolean(settings.enableFullCOD)}
+                                                    onChange={(e) => handleCodModeToggle('full', e.target.checked)}
+                                                    style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#d97706', flexShrink: 0 }}
+                                                />
+                                                <div>
+                                                    <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>
+                                                        Enable Full COD (100% COD — Old Method)
+                                                    </div>
+                                                    <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem', lineHeight: 1.4 }}>
+                                                        Compulsory login + complete delivery details + 100% COD only. Hides Pay Now &amp; Magic Checkout buttons.
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+
+                                        {(settings.enablePartialCOD || settings.enableFullCOD) && (
+                                            <div className={styles.inputGrid} style={{ marginTop: '0.25rem' }}>
+                                                <div className={styles.inputGroup}>
+                                                    <label>COD Extra Charge (₹)</label>
+                                                    <input
+                                                        type="number"
+                                                        name="codPrice"
+                                                        value={settings.codPrice === 0 ? '' : settings.codPrice}
+                                                        onChange={handleSettingsChange}
+                                                        placeholder="50"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
                         </div>

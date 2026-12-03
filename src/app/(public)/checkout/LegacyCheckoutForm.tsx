@@ -37,12 +37,13 @@ const loadScript = (src: string): Promise<boolean> =>
         document.body.appendChild(script);
     });
 
-export default function LegacyCheckoutForm() {
+export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnly?: boolean }) {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const isCodParam = searchParams?.get('method') === 'cod';
+    const isCodParam = fullCodOnly || searchParams?.get('method') === 'cod';
     const [step, setStep] = useState(1);
     const [userId, setUserId] = useState<string | null>(null);
+    const [authChecked, setAuthChecked] = useState(false);
     const { addOrder } = useOrders();
     const { cartItems, cartTotal, clearCart, removeFromCart, updateQuantity } = useCart();
     const { showNotification } = useNotification();
@@ -64,12 +65,14 @@ export default function LegacyCheckoutForm() {
         paymentMethod: isCodParam ? 'Cash on Delivery (COD)' : 'UPI / QR',
     });
 
-    const isCod = formData.paymentMethod === 'Cash on Delivery (COD)';
+    const isCod = fullCodOnly || formData.paymentMethod === 'Cash on Delivery (COD)';
     const totalSteps = 2;
-    const stepNames = useMemo(() => isCod
-        ? ['Shipping & Delivery', 'Review & Pay 20%']
-        : ['Shipping & Delivery', 'Review & Payment'],
-    [isCod]);
+    const stepNames = useMemo(() => fullCodOnly
+        ? ['Shipping & Delivery', 'Review & Confirm COD']
+        : isCod
+            ? ['Shipping & Delivery', 'Review & Pay 20%']
+            : ['Shipping & Delivery', 'Review & Payment'],
+    [fullCodOnly, isCod]);
 
     // Estimated delivery calculation (3-5 business days)
     const deliveryEstimate = useMemo(() => {
@@ -130,7 +133,10 @@ export default function LegacyCheckoutForm() {
                     fullName: prev.fullName || currentUser.displayName || '',
                     email: prev.email || currentUser.email || '',
                 }));
+            } else {
+                setUserId(null);
             }
+            setAuthChecked(true);
         });
         return () => unsubscribe();
     }, []);
@@ -145,6 +151,7 @@ export default function LegacyCheckoutForm() {
 
     const validateShippingForm = (): string => {
         if (!formData.fullName.trim()) return 'Full Name is required';
+        if (fullCodOnly && !formData.email.trim()) return 'Email Address is required';
         if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()))
             return 'Please enter a valid email address';
         if (!formData.mobile.trim()) return 'Mobile Number is required for delivery & tracking updates';
@@ -155,6 +162,7 @@ export default function LegacyCheckoutForm() {
             return 'Please enter a valid 6-digit pincode';
         if (!formData.address.trim()) return 'Street Address is required';
         if (!formData.city.trim()) return 'City is required';
+        if (fullCodOnly && !formData.state.trim()) return 'State is required';
         return '';
     };
 
@@ -283,12 +291,18 @@ export default function LegacyCheckoutForm() {
         };
     }, []);
 
-    // Ensure payment method is valid if COD is disabled
+    // Ensure payment method matches store COD configuration
     useEffect(() => {
+        if (fullCodOnly) {
+            if (formData.paymentMethod !== 'Cash on Delivery (COD)') {
+                setFormData(prev => ({ ...prev, paymentMethod: 'Cash on Delivery (COD)' }));
+            }
+            return;
+        }
         if (storeSettings?.enableCOD === false && formData.paymentMethod === 'Cash on Delivery (COD)') {
             setFormData(prev => ({ ...prev, paymentMethod: 'UPI / QR' }));
         }
-    }, [storeSettings, formData.paymentMethod]);
+    }, [fullCodOnly, storeSettings, formData.paymentMethod]);
 
     const handleNextStep = () => {
         if (cartItems.length === 0) {
@@ -464,11 +478,14 @@ export default function LegacyCheckoutForm() {
     }, [effectiveSubtotal, storeSettings]);
 
     const codFee = useMemo(() => {
+        if (fullCodOnly) {
+            return Number(storeSettings?.codPrice) || 0;
+        }
         if (formData.paymentMethod === 'Cash on Delivery (COD)' && storeSettings?.enableCOD !== false) {
             return storeSettings?.codPrice || 0;
         }
         return 0;
-    }, [formData.paymentMethod, storeSettings]);
+    }, [fullCodOnly, formData.paymentMethod, storeSettings]);
 
     const totalAdjustments = Number(discount) + Number(membershipDiscount) + Number(redeemDiscount);
     const discountedValue = Math.max(0, effectiveSubtotal - totalAdjustments);
@@ -482,16 +499,18 @@ export default function LegacyCheckoutForm() {
     const orderTotal = Math.round((discountedValue + shippingCost + codFee + totalTax) * 100) / 100;
     const orderTotalStr = `₹${orderTotal.toFixed(2)}`;
 
-    // 20% Advance Calculation for Cash on Delivery (COD)
+    // 20% Advance Calculation for Partial COD, or 0 for 100% Full COD
     const advanceAmount = useMemo(() => {
+        if (fullCodOnly) return 0;
         if (!isCod) return orderTotal;
         return Math.max(1, Math.round(orderTotal * 0.20 * 100) / 100);
-    }, [isCod, orderTotal]);
+    }, [fullCodOnly, isCod, orderTotal]);
 
     const codBalance = useMemo(() => {
+        if (fullCodOnly) return orderTotal;
         if (!isCod) return 0;
         return Math.max(0, Math.round((orderTotal - advanceAmount) * 100) / 100);
-    }, [isCod, orderTotal, advanceAmount]);
+    }, [fullCodOnly, isCod, orderTotal, advanceAmount]);
 
     const buildOrderItems = useCallback(() =>
         cartItems.map(item => {
@@ -652,9 +671,18 @@ export default function LegacyCheckoutForm() {
             router.push('/shop');
             return;
         }
+        if (fullCodOnly && !userId) {
+            showNotification('Please sign in to place a Cash on Delivery order.', 'error', { title: 'Login Required' });
+            router.push('/login?redirect=/checkout');
+            return;
+        }
 
         tracker.track('payment_initiate', {
-            paymentMethod: isMagicDirect ? 'Magic Checkout (1-Click)' : formData.paymentMethod,
+            paymentMethod: fullCodOnly
+                ? 'Cash on Delivery (100% COD)'
+                : isMagicDirect
+                    ? 'Magic Checkout (1-Click)'
+                    : formData.paymentMethod,
             amount: orderTotal
         });
 
@@ -666,12 +694,68 @@ export default function LegacyCheckoutForm() {
             delivery: shippingCost > 0
                 ? `Standard Delivery (₹${shippingCost})`
                 : 'Standard Delivery (Free)',
-            payment: isMagicDirect ? 'Razorpay Magic Checkout' : formData.paymentMethod,
+            payment: fullCodOnly
+                ? 'Cash on Delivery (100% COD)'
+                : isMagicDirect
+                    ? 'Razorpay Magic Checkout'
+                    : formData.paymentMethod,
         };
 
         // Automatically save address to user's address book and local storage
         if (!isMagicDirect) {
             autoSaveAddress();
+        }
+
+        // ── 100% Full COD (Old Method — Direct Order Placement without Razorpay) ─────────────────
+        if (fullCodOnly) {
+            try {
+                const resolvedCustomerEmail = formData.email.trim() || auth.currentUser?.email || `${formData.mobile.replace(/\D/g, '')}@munchtokri.in`;
+                const result = await addOrder({
+                    userId: userId || undefined,
+                    customerName: formData.fullName.trim() || 'Customer',
+                    customerEmail: resolvedCustomerEmail,
+                    status: 'Processing',
+                    amount: orderTotalStr,
+                    shippingDetails,
+                    method: methodDetails,
+                    items: items as never,
+                    date: null,
+                    codPrice: codFee > 0 ? codFee : undefined,
+                    couponCode: discount > 0 ? promoCode.trim().toUpperCase() : undefined,
+                    discount: discount > 0 ? discount : undefined,
+                    membershipDiscount: membershipDiscount > 0 ? membershipDiscount : undefined,
+                    earnedPoints: earnedPoints,
+                    redeemedPoints: redeemDiscount > 0 ? pointsToRedeem : undefined,
+                    redeemDiscount: redeemDiscount > 0 ? redeemDiscount : undefined,
+                    paymentDetails: {
+                        method: 'cod',
+                        isCod: true,
+                        isFullCod: true,
+                        advancePaid: 0,
+                        codBalance: orderTotal,
+                    },
+                });
+
+                isOrderPlacedRef.current = true;
+                tracker.track('purchase_complete', {
+                    orderNumber: result.orderNumber,
+                    amount: orderTotal,
+                    paymentMethod: 'Cash on Delivery (100% COD)',
+                    isCod: true,
+                    isFullCod: true,
+                    itemCount: items.length
+                });
+
+                clearCart();
+                router.push(`/checkout/success?orderNumber=${result.orderNumber}`);
+            } catch (err) {
+                console.error('Failed to place 100% COD order:', err);
+                showNotification('Failed to place COD order. Please try again.', 'error', {
+                    title: 'Order Error',
+                });
+                setIsSubmitting(false);
+            }
+            return;
         }
 
         const isCodOrder = !isMagicDirect && formData.paymentMethod === 'Cash on Delivery (COD)';
@@ -878,9 +962,9 @@ export default function LegacyCheckoutForm() {
         }
     };
 
-    // Auto-launch Magic Checkout if arriving via ?magic=1
+    // Auto-launch Magic Checkout if arriving via ?magic=1 (disabled in Full COD mode)
     useEffect(() => {
-        if (typeof window === 'undefined') return;
+        if (fullCodOnly || typeof window === 'undefined') return;
         const params = new URLSearchParams(window.location.search);
         if (params.get('magic') === '1' && cartItems.length > 0 && orderTotal > 0 && !autoMagicTriggeredRef.current) {
             autoMagicTriggeredRef.current = true;
@@ -889,7 +973,7 @@ export default function LegacyCheckoutForm() {
             }, 350);
             return () => clearTimeout(timer);
         }
-    }, [cartItems.length, orderTotal]);
+    }, [fullCodOnly, cartItems.length, orderTotal]);
 
     // ── Helper: combo vs regular quantity step ───────────────────────────
     const isComboItem = (item: typeof cartItems[0]) => {
@@ -1030,9 +1114,9 @@ export default function LegacyCheckoutForm() {
                                         </div>
                                         <div className={`${styles.inputGroup} ${styles.inputGroupFull}`}>
                                             <label className={styles.inputLabel}>
-                                                Email Address <span style={{ fontWeight: 400, color: '#6b7280', fontSize: '0.85em' }}>(Optional)</span>
+                                                Email Address {fullCodOnly ? '*' : <span style={{ fontWeight: 400, color: '#6b7280', fontSize: '0.85em' }}>(Optional)</span>}
                                             </label>
-                                            <input className={styles.inputField} name="email" value={formData.email} onChange={handleInputChange} placeholder="yourname@example.com (optional)" type="email" />
+                                            <input className={styles.inputField} name="email" value={formData.email} onChange={handleInputChange} placeholder={fullCodOnly ? 'yourname@example.com' : 'yourname@example.com (optional)'} type="email" />
                                         </div>
                                         <div className={styles.inputGroup}>
                                             <label className={styles.inputLabel}>Mobile Number *</label>
@@ -1158,22 +1242,24 @@ export default function LegacyCheckoutForm() {
 
                             <div style={{ marginTop: '1.5rem' }}>
                                 <button type="button" className={styles.submitBtn} onClick={handleNextStep}>
-                                    <span>{isCod ? 'Continue to Review (Pay 20% Advance)' : 'Continue to Review & Payment'}</span>
+                                    <span>{fullCodOnly ? 'Continue to Review (100% COD)' : isCod ? 'Continue to Review (Pay 20% Advance)' : 'Continue to Review & Payment'}</span>
                                     <span>→</span>
                                 </button>
                             </div>
                         </section>
                     )}
 
-                    {/* Step 2: Review and Make 20% Payment */}
+                    {/* Step 2: Review & Confirm */}
                     {step === 2 && (
                         <section style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
                             <div className={styles.sectionHeader}>
-                                <h2>{isCod ? 'Review & Pay 20% Advance' : 'Review & Place Order'}</h2>
+                                <h2>{fullCodOnly ? 'Review & Confirm COD Order' : isCod ? 'Review & Pay 20% Advance' : 'Review & Place Order'}</h2>
                                 <p>
-                                    {isCod
-                                        ? 'Review your delivery details and pay 20% advance online to confirm your Cash on Delivery order.'
-                                        : 'Confirm your order details before making payment.'}
+                                    {fullCodOnly
+                                        ? 'Review your delivery details and confirm your 100% Cash on Delivery order.'
+                                        : isCod
+                                            ? 'Review your delivery details and pay 20% advance online to confirm your Cash on Delivery order.'
+                                            : 'Confirm your order details before making payment.'}
                                 </p>
                             </div>
 
@@ -1236,8 +1322,67 @@ export default function LegacyCheckoutForm() {
                                 </div>
                             </div>
 
-                            {/* Payment Section (COD 20% Advance Breakdown) */}
-                            {isCod ? (
+                            {/* Payment Section (100% Full COD vs COD 20% Advance Breakdown vs Online) */}
+                            {fullCodOnly ? (
+                                <div style={{
+                                    backgroundColor: '#fffbeb',
+                                    padding: '1.25rem',
+                                    borderRadius: '0.75rem',
+                                    border: '1.5px solid #fcd34d',
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                            <span style={{ fontSize: '1.2rem' }}>💵</span>
+                                            <h4 style={{ margin: 0, fontWeight: 700, fontSize: '1rem', color: '#92400e' }}>
+                                                Cash on Delivery (100% COD)
+                                            </h4>
+                                        </div>
+                                        <span style={{
+                                            fontSize: '0.75rem',
+                                            fontWeight: 700,
+                                            backgroundColor: '#fef3c7',
+                                            color: '#92400e',
+                                            padding: '0.2rem 0.55rem',
+                                            borderRadius: '4px',
+                                            border: '1px solid #f59e0b',
+                                        }}>
+                                            PAY ON DELIVERY
+                                        </span>
+                                    </div>
+
+                                    <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: '#78350f', lineHeight: 1.5 }}>
+                                        No online payment required now. Pay the full order amount of <strong>₹{orderTotal.toFixed(2)}</strong> in cash or UPI to the courier partner upon delivery.
+                                    </p>
+
+                                    <div style={{
+                                        backgroundColor: '#ffffff',
+                                        padding: '1rem',
+                                        borderRadius: '0.5rem',
+                                        border: '2px solid #f59e0b',
+                                        marginBottom: '0.75rem',
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                    }}>
+                                        <div>
+                                            <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+                                                Amount Payable on Delivery
+                                            </p>
+                                            <p style={{ margin: '0.2rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                                                100% Cash on Delivery (₹0.00 paid online now)
+                                            </p>
+                                        </div>
+                                        <p style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800, color: '#b45309' }}>
+                                            ₹{orderTotal.toFixed(2)}
+                                        </p>
+                                    </div>
+
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: '#78350f' }}>
+                                        <ShieldCheck size={16} color="#b45309" />
+                                        <span>Grand Total: <strong>₹{orderTotal.toFixed(2)}</strong> (Includes all taxes &amp; delivery charges)</span>
+                                    </div>
+                                </div>
+                            ) : isCod ? (
                                 <div style={{
                                     backgroundColor: '#fef2f2',
                                     padding: '1.25rem',
@@ -1343,10 +1488,12 @@ export default function LegacyCheckoutForm() {
                                 >
                                     {isSubmitting ? (
                                         <><Loader2 className="animate-spin" size={18} /> Processing...</>
+                                    ) : fullCodOnly ? (
+                                        <><Truck size={20} /> Confirm &amp; Place COD Order (₹{orderTotal.toFixed(2)})</>
                                     ) : isCod ? (
-                                        <><ShieldCheck size={20} /> Pay ₹{advanceAmount.toFixed(2)} (20% Advance) & Confirm COD</>
+                                        <><ShieldCheck size={20} /> Pay ₹{advanceAmount.toFixed(2)} (20% Advance) &amp; Confirm COD</>
                                     ) : (
-                                        <><ShieldCheck size={20} /> Pay ₹{orderTotal.toFixed(2)} & Place Order</>
+                                        <><ShieldCheck size={20} /> Pay ₹{orderTotal.toFixed(2)} &amp; Place Order</>
                                     )}
                                 </button>
                             </div>
@@ -1482,16 +1629,29 @@ export default function LegacyCheckoutForm() {
                             </div>
 
                             {isCod && (
-                                <div style={{ marginTop: '0.75rem', padding: '0.75rem', backgroundColor: '#fef2f2', borderRadius: '0.5rem', border: '1px solid #fecaca' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', fontWeight: 700, color: '#b91c1c', marginBottom: '0.25rem' }}>
-                                        <span>20% Advance to Pay Now:</span>
-                                        <span>₹{advanceAmount.toFixed(2)}</span>
+                                fullCodOnly ? (
+                                    <div style={{ marginTop: '0.75rem', padding: '0.75rem', backgroundColor: '#fffbeb', borderRadius: '0.5rem', border: '1px solid #fcd34d' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', fontWeight: 700, color: '#92400e', marginBottom: '0.2rem' }}>
+                                            <span>Payable on Delivery (100% COD):</span>
+                                            <span>₹{orderTotal.toFixed(2)}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: '#78350f' }}>
+                                            <span>Online Payment Required Now:</span>
+                                            <span style={{ fontWeight: 600 }}>₹0.00</span>
+                                        </div>
                                     </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#4b5563' }}>
-                                        <span>Remaining on Delivery (COD):</span>
-                                        <span style={{ fontWeight: 600 }}>₹{codBalance.toFixed(2)}</span>
+                                ) : (
+                                    <div style={{ marginTop: '0.75rem', padding: '0.75rem', backgroundColor: '#fef2f2', borderRadius: '0.5rem', border: '1px solid #fecaca' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', fontWeight: 700, color: '#b91c1c', marginBottom: '0.25rem' }}>
+                                            <span>20% Advance to Pay Now:</span>
+                                            <span>₹{advanceAmount.toFixed(2)}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#4b5563' }}>
+                                            <span>Remaining on Delivery (COD):</span>
+                                            <span style={{ fontWeight: 600 }}>₹{codBalance.toFixed(2)}</span>
+                                        </div>
                                     </div>
-                                </div>
+                                )
                             )}
 
                             {earnedPoints > 0 && (
@@ -1767,10 +1927,12 @@ export default function LegacyCheckoutForm() {
                         <div className={styles.trustIndicators}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', alignItems: 'center', textAlign: 'center', padding: '1rem', background: '#f8fafc', borderRadius: '0.5rem', border: '1px solid #e2e8f0' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                    <span style={{ color: '#16a34a', fontSize: '1.2rem' }}>🔒</span>
-                                    <h4 style={{ margin: 0, fontWeight: 'bold' }}>100% Secure Checkout</h4>
+                                    <span style={{ color: '#16a34a', fontSize: '1.2rem' }}>{fullCodOnly ? '🚚' : '🔒'}</span>
+                                    <h4 style={{ margin: 0, fontWeight: 'bold' }}>{fullCodOnly ? '100% Cash on Delivery' : '100% Secure Checkout'}</h4>
                                 </div>
-                                <p style={{ margin: 0, fontSize: '0.8rem', color: '#000' }}>256-bit encryption • Verified by Razorpay</p>
+                                <p style={{ margin: 0, fontSize: '0.8rem', color: '#000' }}>
+                                    {fullCodOnly ? 'Pay full amount in cash or UPI upon delivery' : '256-bit encryption • Verified by Razorpay'}
+                                </p>
                             </div>
                             <div className={styles.returnPolicy}>
                                 <span>ℹ️</span> Free returns within 7 days of delivery
@@ -1794,8 +1956,8 @@ export default function LegacyCheckoutForm() {
                         </div>
                     ) : (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            {step < totalSteps ? <ArrowRight size={18} /> : <ShieldCheck size={18} />}
-                            <span>{step < totalSteps ? 'Proceed to Review' : (isCod ? `Pay ₹${advanceAmount.toFixed(2)} (20% Advance)` : 'Place Order')}</span>
+                            {step < totalSteps ? <ArrowRight size={18} /> : fullCodOnly ? <Truck size={18} /> : <ShieldCheck size={18} />}
+                            <span>{step < totalSteps ? 'Proceed to Review' : fullCodOnly ? 'Confirm COD Order' : (isCod ? `Pay ₹${advanceAmount.toFixed(2)} (20% Advance)` : 'Place Order')}</span>
                         </div>
                     )}
                 </button>

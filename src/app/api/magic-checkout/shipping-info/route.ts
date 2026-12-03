@@ -68,7 +68,11 @@ export async function POST(req: NextRequest) {
         if (fields.codPrice) {
           codPrice = Number(fields.codPrice.integerValue ?? fields.codPrice.doubleValue ?? 50);
         }
-        if (fields.enableCOD) {
+        if (fields.enableFullCOD?.booleanValue === true) {
+          enableCOD = false;
+        } else if (fields.enablePartialCOD) {
+          enableCOD = Boolean(fields.enablePartialCOD.booleanValue ?? false);
+        } else if (fields.enableCOD) {
           enableCOD = Boolean(fields.enableCOD.booleanValue ?? true);
         }
         if (fields.enableFlatRateShipping) {

@@ -783,8 +783,17 @@ async function generateOrderPDF(
     Boolean(order.paymentDetails?.isCod) ||
     order.method?.payment?.includes("Cash on Delivery") ||
     order.method?.payment?.includes("COD");
-  const advancePaid = Number(order.paymentDetails?.advancePaid) || 0;
-  const codBalance = Number(order.paymentDetails?.codBalance) || 0;
+  const isFullCod =
+    order.paymentDetails?.isFullCod === true ||
+    order.method?.payment?.includes("100% COD") ||
+    (isCodOrder && order.paymentDetails?.advancePaid === 0);
+  const advancePaid = isFullCod ?
+    0 :
+    (order.paymentDetails?.advancePaid != null ? Number(order.paymentDetails.advancePaid) : 0);
+  const orderTotalNumeric = parseFloat(String(order.amount || "").replace(/[^0-9.-]+/g, "")) || 0;
+  const codBalance = isFullCod ?
+    (order.paymentDetails?.codBalance != null ? Number(order.paymentDetails.codBalance) : orderTotalNumeric) :
+    Number(order.paymentDetails?.codBalance || 0);
 
   // Net Total
   doc.setFontSize(12);
@@ -808,6 +817,14 @@ async function generateOrderPDF(
     doc.text(`Rs. ${codBalance.toFixed(2)}`, pageWidth - 20, currentY, { align: "right" });
     currentY += 8;
     doc.setTextColor(0, 0, 0); // reset black
+  } else if (isCodOrder) {
+    doc.setFontSize(11);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(211, 47, 47); // red
+    doc.text("Amount Payable on Delivery (100% COD)", 120, currentY);
+    doc.text(`Rs. ${codBalance.toFixed(2)}`, pageWidth - 20, currentY, { align: "right" });
+    currentY += 8;
+    doc.setTextColor(0, 0, 0); // reset black
   }
 
   // Loyalty Points
@@ -826,19 +843,27 @@ async function generateOrderPDF(
   // Transaction Details - Table format to match email look
   doc.setFontSize(11);
   doc.setFont("helvetica", "bold");
-  doc.text("Payment & Delivery Details", 20, finalY + (isCodOrder && advancePaid > 0 ? 46 : 32));
+  const detailsHeaderY = finalY + (isCodOrder && advancePaid > 0 ? 46 : (isCodOrder ? 38 : 32));
+  doc.text("Payment & Delivery Details", 20, detailsHeaderY);
 
   doc.autoTable({
-    startY: finalY + (isCodOrder && advancePaid > 0 ? 50 : 36),
+    startY: detailsHeaderY + 4,
     margin: { left: 20, right: 20 },
     body: isCodOrder ?
-      [
-        ["Payment Method", "Cash on Delivery (20% Advance Paid)"],
-        ["20% Advance Payment", `Rs. ${advancePaid.toFixed(2)} (Paid Online via Razorpay)`],
-        ["Remaining Balance on Delivery", `Rs. ${codBalance.toFixed(2)} (To be collected by Courier)`],
-        ["Delivery Courier", `${order.courierName || "Velocity Express"}${order.velocityAWB ? ` (AWB: ${order.velocityAWB})` : ""}`],
-        ["Customer Contact", `${order.shippingDetails?.mobile || "N/A"}${order.customerEmail ? ` • ${order.customerEmail}` : ""}`],
-      ] :
+      (advancePaid > 0 ?
+        [
+          ["Payment Method", "Cash on Delivery (20% Advance Paid)"],
+          ["20% Advance Payment", `Rs. ${advancePaid.toFixed(2)} (Paid Online via Razorpay)`],
+          ["Remaining Balance on Delivery", `Rs. ${codBalance.toFixed(2)} (To be collected by Courier)`],
+          ["Delivery Courier", `${order.courierName || "Velocity Express"}${order.velocityAWB ? ` (AWB: ${order.velocityAWB})` : ""}`],
+          ["Customer Contact", `${order.shippingDetails?.mobile || "N/A"}${order.customerEmail ? ` • ${order.customerEmail}` : ""}`],
+        ] :
+        [
+          ["Payment Method", "Cash on Delivery (100% COD)"],
+          ["Amount Payable on Delivery", `Rs. ${codBalance.toFixed(2)} (To be collected by Courier)`],
+          ["Delivery Courier", `${order.courierName || "Velocity Express"}${order.velocityAWB ? ` (AWB: ${order.velocityAWB})` : ""}`],
+          ["Customer Contact", `${order.shippingDetails?.mobile || "N/A"}${order.customerEmail ? ` • ${order.customerEmail}` : ""}`],
+        ]) :
       [
         ["Payment Method", order.method?.payment || "Online Payment (Prepaid)"],
         ["Payment Status", "Paid in Full"],
@@ -1066,6 +1091,12 @@ async function sendOrderConfirmationEmail(
       "Balance Due on Delivery (Cash to Courier)</td>" +
       "<td align=\"right\" style=\"padding: 8px 10px; border-radius: 4px; color: #b45309; font-size: 15px;\">" +
       `Rs. ${(Number(order.paymentDetails?.codBalance) || 0).toFixed(2)}</td>` +
+      "</tr>" : (order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery") || order.method?.payment?.includes("COD")) ?
+      "<tr style=\"background: #fffbeb; font-weight: bold;\">" +
+      "<td style=\"padding: 8px 10px; border-radius: 4px; color: #b45309; font-size: 15px;\">" +
+      "Amount Payable on Delivery (100% COD)</td>" +
+      "<td align=\"right\" style=\"padding: 8px 10px; border-radius: 4px; color: #b45309; font-size: 15px;\">" +
+      `${order.paymentDetails?.codBalance ? `Rs. ${Number(order.paymentDetails.codBalance).toFixed(2)}` : displayAmount}</td>` +
       "</tr>" : ""}` +
     `${order.earnedPoints && order.earnedPoints > 0 ?
       "<tr>" +
@@ -1080,9 +1111,9 @@ async function sendOrderConfirmationEmail(
     "<table width=\"100%\" style=\"font-size: 14px; border-collapse: collapse;\">" +
     "<tr>" +
     "<td style=\"padding: 5px 0;\">Payment Method:</td>" +
-    `<td align="right" style="padding: 5px 0;"><strong>${order.method?.payment || (order.paymentDetails?.isCod ? "Cash on Delivery (20% Advance Paid)" : "Online Payment")}</strong></td>` +
+    `<td align="right" style="padding: 5px 0;"><strong>${order.method?.payment || (order.paymentDetails?.isCod ? ((Number(order.paymentDetails?.advancePaid) || 0) > 0 ? "Cash on Delivery (20% Advance Paid)" : "Cash on Delivery (100% COD)") : "Online Payment")}</strong></td>` +
     "</tr>" +
-    `${(order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery")) ?
+    `${(order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery")) && (Number(order.paymentDetails?.advancePaid) || 0) > 0 ?
       "<tr>" +
       "<td style=\"padding: 5px 0; color: #16a34a;\">Advance Paid Online:</td>" +
       `<td align="right" style="padding: 5px 0; color: #16a34a; font-weight: bold;">Rs. ${(Number(order.paymentDetails?.advancePaid) || 0).toFixed(2)} (Paid via Razorpay)</td>` +
@@ -1090,6 +1121,10 @@ async function sendOrderConfirmationEmail(
       "<tr>" +
       "<td style=\"padding: 5px 0; color: #b45309;\">Balance on Delivery:</td>" +
       `<td align="right" style="padding: 5px 0; color: #b45309; font-weight: bold;">Rs. ${(Number(order.paymentDetails?.codBalance) || 0).toFixed(2)} (Cash to Courier)</td>` +
+      "</tr>" : (order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery")) ?
+      "<tr>" +
+      "<td style=\"padding: 5px 0; color: #b45309;\">Amount Payable on Delivery:</td>" +
+      `<td align="right" style="padding: 5px 0; color: #b45309; font-weight: bold;">${order.paymentDetails?.codBalance ? `Rs. ${Number(order.paymentDetails.codBalance).toFixed(2)}` : displayAmount} (Cash to Courier)</td>` +
       "</tr>" :
       "<tr>" +
       "<td style=\"padding: 5px 0;\">Payment Status:</td>" +
@@ -1161,11 +1196,14 @@ async function sendAdminNotificationEmail(
             ${order.amount}</p>
           <p style="margin: 5px 0 0;"><strong>Payment Method:</strong>
             ${order.method?.payment || "N/A"}</p>
-          ${(order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery")) ? `
+          ${(order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery")) && (Number(order.paymentDetails?.advancePaid) || 0) > 0 ? `
           <p style="margin: 5px 0 0; color: #16a34a;"><strong>20% Advance Paid Online:</strong>
             Rs. ${(Number(order.paymentDetails?.advancePaid) || 0).toFixed(2)} (via Razorpay)</p>
           <p style="margin: 5px 0 0; color: #b45309; font-weight: bold;"><strong>Balance to Collect on Delivery:</strong>
             Rs. ${(Number(order.paymentDetails?.codBalance) || 0).toFixed(2)} (Cash to Courier)</p>
+          ` : (order.paymentDetails?.isCod || order.method?.payment?.includes("Cash on Delivery")) ? `
+          <p style="margin: 5px 0 0; color: #b45309; font-weight: bold;"><strong>Payment Status:</strong>
+            100% Cash on Delivery — Collect ${order.paymentDetails?.codBalance ? `Rs. ${Number(order.paymentDetails.codBalance).toFixed(2)}` : order.amount} on delivery</p>
           ` : `
           <p style="margin: 5px 0 0; color: #16a34a;"><strong>Payment Status:</strong> Paid in Full (Prepaid)</p>
           `}
@@ -1327,7 +1365,12 @@ export const createShiprocketOrder = onCall(
             selling_price: isCustomMix ? item.price : item.price / units, // Estimate per unit
           };
         }),
-        payment_method: order.method?.payment === "COD" ? "COD" : "Prepaid",
+        payment_method: (
+          order.method?.payment === "COD" ||
+          order.method?.payment?.includes("100% COD") ||
+          order.paymentDetails?.isFullCod === true ||
+          (order.paymentDetails?.isCod && (Number(order.paymentDetails?.advancePaid) || 0) === 0)
+        ) ? "COD" : "Prepaid",
         sub_total: parseFloat(order.amount.replace("₹", "").replace(",", "")),
         length: 10,
         breadth: 10,
@@ -1422,11 +1465,22 @@ export const createVelocityOrder = onCall(
         order.paymentDetails?.isCod === true ||
         String(order.paymentDetails?.method || "").toLowerCase().includes("cod");
 
-      const codBalanceToCollect = order.paymentDetails?.codBalance != null ?
-        Number(order.paymentDetails.codBalance) :
-        (isCod ? Math.round(orderAmount * 0.8) : orderAmount);
+      const isFullCod =
+        order.paymentDetails?.isFullCod === true ||
+        order.method?.payment?.includes("100% COD") ||
+        (isCod && order.paymentDetails?.advancePaid === 0);
 
-      const advancePaid = Number(order.paymentDetails?.advancePaid || (isCod ? Math.round(orderAmount * 0.2) : 0));
+      const codBalanceToCollect = isFullCod ?
+        (order.paymentDetails?.codBalance != null ? Number(order.paymentDetails.codBalance) : orderAmount) :
+        (order.paymentDetails?.codBalance != null ?
+          Number(order.paymentDetails.codBalance) :
+          (isCod ? Math.round(orderAmount * 0.8) : orderAmount));
+
+      const advancePaid = isFullCod ?
+        0 :
+        (order.paymentDetails?.advancePaid != null ?
+          Number(order.paymentDetails.advancePaid) :
+          (isCod ? Math.round(orderAmount * 0.2) : 0));
 
       const cleanPhone = (order.shippingDetails?.mobile || "")
         .replace(/[^0-9]/g, "")
@@ -1437,7 +1491,9 @@ export const createVelocityOrder = onCall(
         "sales@munchtokri.in";
 
       const codInstruction = isCod ?
-        `COD Order: Collect Balance Rs. ${codBalanceToCollect.toFixed(2)} only (20% Advance Rs. ${advancePaid.toFixed(2)} paid online via Razorpay)` :
+        (advancePaid > 0 ?
+          `COD Order: Collect Balance Rs. ${codBalanceToCollect.toFixed(2)} only (20% Advance Rs. ${advancePaid.toFixed(2)} paid online via Razorpay)` :
+          `100% COD Order: Collect Full Amount Rs. ${codBalanceToCollect.toFixed(2)} on delivery`) :
         `Prepaid Order: Fully Paid Online (Rs. ${orderAmount.toFixed(2)})`;
 
       const velocityOrder = {
@@ -3284,7 +3340,11 @@ export const magicCheckoutShippingInfo = onRequest(
           if (settings?.codPrice !== undefined) {
             codPrice = Number(settings.codPrice);
           }
-          if (settings?.enableCOD !== undefined) {
+          if (settings?.enableFullCOD === true) {
+            enableCOD = false;
+          } else if (settings?.enablePartialCOD !== undefined) {
+            enableCOD = Boolean(settings.enablePartialCOD);
+          } else if (settings?.enableCOD !== undefined) {
             enableCOD = Boolean(settings.enableCOD);
           }
           if (settings?.enableFlatRateShipping !== undefined) {

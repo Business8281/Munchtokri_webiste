@@ -102,6 +102,11 @@ function SuccessContent() {
     );
     const advancePaid = Number(order?.paymentDetails?.advancePaid || 0);
     const codBalance = Number(order?.paymentDetails?.codBalance || 0);
+    const isFullCod = isCod && (
+        Boolean(order?.paymentDetails?.isFullCod) ||
+        order?.method?.payment?.includes('100% COD') ||
+        advancePaid === 0
+    );
 
     const customerEmail = order?.customerEmail && !order.customerEmail.includes('customer@munchtokri.com')
         ? order.customerEmail
@@ -272,7 +277,35 @@ function SuccessContent() {
                             <span>Payment Summary</span>
                         </div>
 
-                        {isCod ? (
+                        {isFullCod ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                                    <span>Payment Method:</span>
+                                    <strong style={{ color: '#0f172a' }}>Cash on Delivery (100% COD)</strong>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                                    <span>Paid Online Now:</span>
+                                    <strong>₹0.00</strong>
+                                </div>
+                                <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    backgroundColor: '#fffbeb',
+                                    padding: '0.6rem',
+                                    borderRadius: '6px',
+                                    border: '1px solid #fef3c7',
+                                    fontWeight: 700,
+                                    color: '#b45309',
+                                    marginTop: '0.25rem',
+                                }}>
+                                    <span>Payable on Delivery (Cash/UPI):</span>
+                                    <span style={{ fontSize: '1.05rem', color: '#b45309' }}>
+                                        {codBalance > 0 ? `₹${codBalance.toFixed(2)}` : order.amount}
+                                    </span>
+                                </div>
+                            </div>
+                        ) : isCod ? (
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.9rem' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                                     <span>Total Order Amount:</span>

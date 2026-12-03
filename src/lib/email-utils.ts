@@ -193,8 +193,20 @@ export async function generateOrderPDF(order: any) {
         String(order.paymentDetails?.method || '').toLowerCase().includes('cod');
 
     const totalNumeric = parseFloat(String(order.amount || '').replace(/[^0-9.-]+/g, '')) || 0;
-    const advancePaid = Number(order.paymentDetails?.advancePaid || (isCodOrder ? totalNumeric * 0.2 : 0));
-    const codBalance = Number(order.paymentDetails?.codBalance || (isCodOrder ? Math.max(0, totalNumeric - advancePaid) : 0));
+    const isFullCod =
+        order.paymentDetails?.isFullCod === true ||
+        order.method?.payment?.includes('100% COD') ||
+        (isCodOrder && order.paymentDetails?.advancePaid === 0);
+    const advancePaid = isFullCod
+        ? 0
+        : (order.paymentDetails?.advancePaid != null
+            ? Number(order.paymentDetails.advancePaid)
+            : (isCodOrder ? totalNumeric * 0.2 : 0));
+    const codBalance = isFullCod
+        ? (order.paymentDetails?.codBalance != null ? Number(order.paymentDetails.codBalance) : totalNumeric)
+        : (order.paymentDetails?.codBalance != null
+            ? Number(order.paymentDetails.codBalance)
+            : (isCodOrder ? Math.max(0, totalNumeric - advancePaid) : 0));
 
     // Totals Grid
     doc.setFontSize(10);
@@ -233,6 +245,14 @@ export async function generateOrderPDF(order: any) {
         doc.text(`Rs. ${codBalance.toFixed(2)}`, pageWidth - 20, currentY, { align: 'right' });
         currentY += 8;
         doc.setTextColor(0, 0, 0); // reset black
+    } else if (isCodOrder) {
+        doc.setFontSize(11);
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(211, 47, 47); // red
+        doc.text('Amount Payable on Delivery (100% COD)', 120, currentY);
+        doc.text(`Rs. ${codBalance.toFixed(2)}`, pageWidth - 20, currentY, { align: 'right' });
+        currentY += 8;
+        doc.setTextColor(0, 0, 0); // reset black
     }
 
     doc.setDrawColor(240, 240, 240);
@@ -247,13 +267,20 @@ export async function generateOrderPDF(order: any) {
         startY: currentY + 16,
         margin: { left: 20, right: 20 },
         body: isCodOrder
-            ? [
-                ['Payment Method', 'Cash on Delivery (20% Advance Paid)'],
-                ['20% Advance Payment', `Rs. ${advancePaid.toFixed(2)} (Paid Online via Razorpay)`],
-                ['Remaining Balance on Delivery', `Rs. ${codBalance.toFixed(2)} (To be collected by Courier)`],
-                ['Delivery Courier', `${order.courierName || 'Velocity Express'}${order.velocityAWB ? ` (AWB: ${order.velocityAWB})` : ''}`],
-                ['Customer Contact', `${order.shippingDetails?.mobile || 'N/A'}${order.customerEmail ? ` • ${order.customerEmail}` : ''}`],
-              ]
+            ? (advancePaid > 0
+                ? [
+                    ['Payment Method', 'Cash on Delivery (20% Advance Paid)'],
+                    ['20% Advance Payment', `Rs. ${advancePaid.toFixed(2)} (Paid Online via Razorpay)`],
+                    ['Remaining Balance on Delivery', `Rs. ${codBalance.toFixed(2)} (To be collected by Courier)`],
+                    ['Delivery Courier', `${order.courierName || 'Velocity Express'}${order.velocityAWB ? ` (AWB: ${order.velocityAWB})` : ''}`],
+                    ['Customer Contact', `${order.shippingDetails?.mobile || 'N/A'}${order.customerEmail ? ` • ${order.customerEmail}` : ''}`],
+                  ]
+                : [
+                    ['Payment Method', 'Cash on Delivery (100% COD)'],
+                    ['Amount Payable on Delivery', `Rs. ${codBalance.toFixed(2)} (To be collected by Courier)`],
+                    ['Delivery Courier', `${order.courierName || 'Velocity Express'}${order.velocityAWB ? ` (AWB: ${order.velocityAWB})` : ''}`],
+                    ['Customer Contact', `${order.shippingDetails?.mobile || 'N/A'}${order.customerEmail ? ` • ${order.customerEmail}` : ''}`],
+                  ])
             : [
                 ['Payment Method', order.method?.payment || 'Online Payment (Prepaid)'],
                 ['Payment Status', 'Paid in Full'],
@@ -292,8 +319,20 @@ export async function sendOrderConfirmationEmail(order: any, pdfBuffer: ArrayBuf
         String(order.paymentDetails?.method || '').toLowerCase().includes('cod');
 
     const totalNumeric = parseFloat(String(order.amount || '').replace(/[^0-9.-]+/g, '')) || 0;
-    const advancePaid = Number(order.paymentDetails?.advancePaid || (isCodOrder ? totalNumeric * 0.2 : 0));
-    const codBalance = Number(order.paymentDetails?.codBalance || (isCodOrder ? Math.max(0, totalNumeric - advancePaid) : 0));
+    const isFullCod =
+        order.paymentDetails?.isFullCod === true ||
+        order.method?.payment?.includes('100% COD') ||
+        (isCodOrder && order.paymentDetails?.advancePaid === 0);
+    const advancePaid = isFullCod
+        ? 0
+        : (order.paymentDetails?.advancePaid != null
+            ? Number(order.paymentDetails.advancePaid)
+            : (isCodOrder ? totalNumeric * 0.2 : 0));
+    const codBalance = isFullCod
+        ? (order.paymentDetails?.codBalance != null ? Number(order.paymentDetails.codBalance) : totalNumeric)
+        : (order.paymentDetails?.codBalance != null
+            ? Number(order.paymentDetails.codBalance)
+            : (isCodOrder ? Math.max(0, totalNumeric - advancePaid) : 0));
 
     const productRows = order.items.map((item: any) => {
         const cat = item.category?.toLowerCase();
@@ -419,6 +458,11 @@ export async function sendOrderConfirmationEmail(order: any, pdfBuffer: ArrayBuf
                         <td style="padding: 8px 4px;"><b>Balance Due on Delivery (Cash to Courier)</b></td>
                         <td align="right" style="padding: 8px 4px;"><b>Rs. ${codBalance.toFixed(2)}</b></td>
                     </tr>
+                    ` : isCodOrder ? `
+                    <tr style="background-color: #fffbeb; color: #b45309; font-size: 15px;">
+                        <td style="padding: 8px 4px;"><b>Amount Payable on Delivery (100% COD)</b></td>
+                        <td align="right" style="padding: 8px 4px;"><b>Rs. ${codBalance.toFixed(2)}</b></td>
+                    </tr>
                     ` : ''}
                 </table>
                 <hr style="border: none; border-top: 1px solid #eee">
@@ -427,16 +471,21 @@ export async function sendOrderConfirmationEmail(order: any, pdfBuffer: ArrayBuf
                     <tr style="border-bottom: 1px solid #f1f5f9;">
                         <td style="padding: 6px 0; color: #64748b;">Payment Method:</td>
                         <td align="right" style="padding: 6px 0; font-weight: bold;">
-                            ${isCodOrder ? 'Cash on Delivery (20% Advance Paid Online)' : (order.method?.payment || 'Prepaid Online')}
+                            ${isCodOrder ? (advancePaid > 0 ? 'Cash on Delivery (20% Advance Paid Online)' : 'Cash on Delivery (100% COD)') : (order.method?.payment || 'Prepaid Online')}
                         </td>
                     </tr>
-                    ${isCodOrder ? `
+                    ${isCodOrder && advancePaid > 0 ? `
                     <tr style="border-bottom: 1px solid #f1f5f9;">
                         <td style="padding: 6px 0; color: #64748b;">20% Advance Paid Online:</td>
                         <td align="right" style="padding: 6px 0; font-weight: bold; color: #16a34a;">Rs. ${advancePaid.toFixed(2)} (Paid)</td>
                     </tr>
                     <tr style="border-bottom: 1px solid #f1f5f9;">
                         <td style="padding: 6px 0; color: #64748b;">Remaining Balance on Delivery:</td>
+                        <td align="right" style="padding: 6px 0; font-weight: bold; color: #d32f2f;">Rs. ${codBalance.toFixed(2)} (To Pay Courier)</td>
+                    </tr>
+                    ` : isCodOrder ? `
+                    <tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 6px 0; color: #64748b;">Amount Payable on Delivery:</td>
                         <td align="right" style="padding: 6px 0; font-weight: bold; color: #d32f2f;">Rs. ${codBalance.toFixed(2)} (To Pay Courier)</td>
                     </tr>
                     ` : `

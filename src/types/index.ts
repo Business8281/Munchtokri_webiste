@@ -114,6 +114,7 @@ export interface Order {
         razorpaySignature?: string;
         method?: string;
         isCod?: boolean;
+        isFullCod?: boolean;
         advancePaid?: number;
         codBalance?: number;
         [key: string]: any;

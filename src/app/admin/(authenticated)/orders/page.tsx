@@ -355,6 +355,25 @@ export default function OrdersPage() {
                                                                             <span>Net Total:</span>
                                                                             <span>{row.amount}</span>
                                                                         </div>
+                                                                        {row.paymentDetails?.isCod && (
+                                                                            Number(row.paymentDetails?.advancePaid || 0) > 0 ? (
+                                                                                <>
+                                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#16a34a', fontWeight: 600 }}>
+                                                                                        <span>Advance Paid Online:</span>
+                                                                                        <span>-₹{Number(row.paymentDetails.advancePaid).toFixed(2)}</span>
+                                                                                    </div>
+                                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', fontWeight: 700 }}>
+                                                                                        <span>COD Balance to Collect:</span>
+                                                                                        <span>₹{Number(row.paymentDetails.codBalance || 0).toFixed(2)}</span>
+                                                                                    </div>
+                                                                                </>
+                                                                            ) : (
+                                                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', fontWeight: 700 }}>
+                                                                                    <span>100% COD (Collect on Delivery):</span>
+                                                                                    <span>{row.paymentDetails?.codBalance ? `₹${Number(row.paymentDetails.codBalance).toFixed(2)}` : row.amount}</span>
+                                                                                </div>
+                                                                            )
+                                                                        )}
                                                                         {row.earnedPoints && (
                                                                             <div style={{ marginTop: '0.5rem', padding: '0.5rem', backgroundColor: '#fff1f2', borderRadius: '4px', textAlign: 'center', color: '#be123c', fontWeight: 600, fontSize: '0.8rem' }}>
                                                                                 Coins Earned: {row.earnedPoints}
