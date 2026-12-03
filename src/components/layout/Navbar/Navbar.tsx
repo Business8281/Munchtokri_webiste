@@ -138,7 +138,13 @@ const Navbar = () => {
                     {user ? (
                         <div className={styles.userSection}>
                             <Link href="/dashboard" className={styles.avatar} title="My Dashboard" onClick={() => { tracker.track('nav_click', { link: 'Dashboard', href: '/dashboard' }); handleNavLinkClick(); }}>
-                                <span>{user.displayName?.[0]?.toUpperCase() || user.email?.[0].toUpperCase()}</span>
+                                {(() => {
+                                    const initial =
+                                        user.displayName?.trim()?.[0]?.toUpperCase() ||
+                                        user.email?.trim()?.[0]?.toUpperCase() ||
+                                        '';
+                                    return initial ? <span>{initial}</span> : <User size={18} />;
+                                })()}
                             </Link>
                         </div>
                     ) : (
