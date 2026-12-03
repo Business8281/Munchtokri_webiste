@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { auth, db, googleProvider } from '@/lib/firebase';
+import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
 import { useCart } from '@/contexts/CartContext';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
@@ -79,12 +80,18 @@ function CheckoutContent() {
             const result = await signInWithPopup(auth, googleProvider);
             const user = result.user;
             if (user.email) {
-                await setDoc(doc(db, 'customers', user.uid), {
-                    name: user.displayName || 'Customer',
-                    email: user.email.toLowerCase(),
-                    photoURL: user.photoURL,
-                    joinedDate: Timestamp.now(),
-                }, { merge: true });
+                const synced = await syncUnifiedCustomerAccount(user, {
+                    fallbackName: user.displayName || 'Customer',
+                    emailHint: user.email,
+                });
+                if (!synced?.success) {
+                    await setDoc(doc(db, 'customers', user.uid), {
+                        name: user.displayName || 'Customer',
+                        email: user.email.toLowerCase(),
+                        photoURL: user.photoURL,
+                        joinedDate: Timestamp.now(),
+                    }, { merge: true });
+                }
                 showNotification('Signed in! Please enter your delivery details below.', 'success', {
                     title: 'Login Successful',
                 });

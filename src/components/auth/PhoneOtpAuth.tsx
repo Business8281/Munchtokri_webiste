@@ -13,11 +13,14 @@ import toast from 'react-hot-toast';
 import { Phone, ShieldCheck, ArrowRight, RotateCcw } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
 import { verifyRecaptcha } from '@/lib/recaptcha';
+import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
+import { normalizeIndianPhone10 } from '@/lib/phone';
 
 interface PhoneOtpAuthProps {
     onSuccess?: (user: User) => void | Promise<void>;
     ctaLabel?: string;
     compact?: boolean;
+    defaultPhone?: string;
 }
 
 const normalizeIndianPhone = (raw: string): string => {
@@ -59,14 +62,22 @@ export default function PhoneOtpAuth({
     onSuccess,
     ctaLabel = 'Send OTP',
     compact = false,
+    defaultPhone = '',
 }: PhoneOtpAuthProps) {
-    const [phoneDigits, setPhoneDigits] = useState('');
+    const [phoneDigits, setPhoneDigits] = useState(() => normalizeIndianPhone10(defaultPhone));
     const [otpCode, setOtpCode] = useState('');
     const [customerName, setCustomerName] = useState('');
     const [step, setStep] = useState<'phone' | 'otp'>('phone');
     const [loading, setLoading] = useState(false);
     const [resendSeconds, setResendSeconds] = useState(0);
     const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+
+    useEffect(() => {
+        const cleanDefault = normalizeIndianPhone10(defaultPhone);
+        if (cleanDefault && !phoneDigits) {
+            setPhoneDigits(cleanDefault);
+        }
+    }, [defaultPhone]);
 
     const recaptchaContainerRef = useRef<HTMLDivElement | null>(null);
     const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
@@ -154,13 +165,25 @@ export default function PhoneOtpAuth({
                 });
             }
 
+            const cleaned10 = normalizeIndianPhone10(user.phoneNumber || phoneDigits);
+            const syncResult = await syncUnifiedCustomerAccount(user, {
+                fallbackName: cleanName,
+                phoneHint: cleaned10,
+            });
+            if (syncResult?.success) {
+                return;
+            }
+
+            // Offline/transient fallback if Cloud Function could not be reached
             const userRef = doc(db, 'customers', user.uid);
             const userSnap = await getDoc(userRef);
             const resolvedName = user.displayName || cleanName || '';
             const payload = {
                 uid: user.uid,
                 name: resolvedName || 'Customer',
-                phoneNumber: user.phoneNumber || `+91${normalizeIndianPhone(phoneDigits)}`,
+                phone: cleaned10,
+                normalizedPhone: cleaned10,
+                phoneNumber: user.phoneNumber || (cleaned10 ? `+91${cleaned10}` : ''),
                 email: user.email || '',
                 displayName: resolvedName,
                 lastLogin: serverTimestamp(),

@@ -4,10 +4,11 @@ import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { auth, functions, db } from '@/lib/firebase';
 import { httpsCallable } from 'firebase/functions';
-import { doc, collection, runTransaction, Timestamp, increment } from 'firebase/firestore';
+import { doc, collection, runTransaction, Timestamp, increment, getDoc } from 'firebase/firestore';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useNotification } from '@/contexts/NotificationContext';
 import { tracker } from '@/lib/analytics/tracker';
+import { isRealCustomerEmail, normalizeIndianPhone10 } from '@/lib/phone';
 
 const loadScript = (src: string): Promise<boolean> =>
     new Promise((resolve) => {
@@ -274,11 +275,37 @@ export function useMagicCheckout() {
             }
 
             // 4. Configure Razorpay Magic Checkout modal
+            // Prefill from Firebase Auth + unified customer profile if logged in
+            let profileName = currentUser?.displayName || '';
+            let profilePhone = normalizeIndianPhone10(currentUser?.phoneNumber);
+            let profileEmail = isRealCustomerEmail(currentUser?.email) ? String(currentUser?.email) : '';
+            if (currentUserId) {
+                try {
+                    const custSnap = await getDoc(doc(db, 'customers', currentUserId));
+                    if (custSnap.exists()) {
+                        const cData = custSnap.data();
+                        if (!profileName && cData?.name && cData.name !== 'Customer') {
+                            profileName = cData.name;
+                        }
+                        if (!profilePhone) {
+                            profilePhone = normalizeIndianPhone10(
+                                cData?.normalizedPhone || cData?.phone || cData?.phoneNumber
+                            );
+                        }
+                        if (!profileEmail && isRealCustomerEmail(cData?.email)) {
+                            profileEmail = cData.email;
+                        }
+                    }
+                } catch {
+                    // Non-fatal if profile prefill fails
+                }
+            }
+
             // Details captured dynamically from Magic Checkout address and contact events
             const capturedMagicDetails = {
-                fullName: currentUser?.displayName || '',
-                mobile: currentUser?.phoneNumber || '',
-                email: currentUser?.email || '',
+                fullName: profileName,
+                mobile: profilePhone,
+                email: profileEmail,
                 address: '',
                 city: '',
                 state: '',
@@ -356,9 +383,9 @@ export function useMagicCheckout() {
                     ...(options?.notes || {}),
                 },
                 prefill: {
-                    name: currentUser?.displayName || '',
-                    email: currentUser?.email || '',
-                    contact: currentUser?.phoneNumber || '',
+                    name: profileName || '',
+                    email: profileEmail || '',
+                    contact: profilePhone ? `+91${profilePhone}` : (currentUser?.phoneNumber || ''),
                 },
                 theme: {
                     color: '#ef4444',
@@ -443,18 +470,20 @@ export function useMagicCheckout() {
                                 transaction.set(counterRef, { orderCount: nextCount }, { merge: true });
 
                                 const newOrderRef = doc(collection(db, 'orders'));
-                                const orderTotalStr = `₹${calculatedTotal.toFixed(2)}`;
+                                const orderTotalStr = `₹${(isCodOrder ? effectiveTotalOrder : calculatedTotal).toFixed(2)}`;
 
                                 const resolvedName =
                                     (capturedMagicDetails.fullName && capturedMagicDetails.fullName !== 'Customer')
                                         ? capturedMagicDetails.fullName
-                                        : currentUser?.displayName || 'Customer';
+                                        : profileName || currentUser?.displayName || 'Customer';
                                 const resolvedEmail =
-                                    (capturedMagicDetails.email && capturedMagicDetails.email !== 'customer@munchtokri.com')
-                                        ? capturedMagicDetails.email
-                                        : currentUser?.email || 'customer@munchtokri.com';
-                                const resolvedMobile =
-                                    capturedMagicDetails.mobile || currentUser?.phoneNumber || 'N/A';
+                                    (capturedMagicDetails.email && isRealCustomerEmail(capturedMagicDetails.email))
+                                        ? capturedMagicDetails.email.trim().toLowerCase()
+                                        : profileEmail || 'customer@munchtokri.com';
+                                const rawMob =
+                                    capturedMagicDetails.mobile || profilePhone || currentUser?.phoneNumber || '';
+                                const cleanMob10 = normalizeIndianPhone10(rawMob);
+                                const resolvedMobile = cleanMob10 || rawMob || 'N/A';
                                 const resolvedAddress =
                                     capturedMagicDetails.address || 'Razorpay Magic Checkout Delivery';
                                 const resolvedCity =
@@ -468,6 +497,7 @@ export function useMagicCheckout() {
                                     orderNumber: savedOrderNumber,
                                     customerName: resolvedName,
                                     customerEmail: resolvedEmail,
+                                    customerPhone: cleanMob10 || '',
                                     status: 'Processing',
                                     amount: orderTotalStr,
                                     date: Timestamp.now(),

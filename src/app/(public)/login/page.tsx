@@ -9,6 +9,7 @@ import { motion } from 'framer-motion';
 import { Toaster, toast } from 'react-hot-toast';
 import { ShieldCheck } from 'lucide-react';
 import { auth, db, googleProvider } from '@/lib/firebase';
+import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
 import Button from '@/components/ui/Button/Button';
 import PhoneOtpAuth from '@/components/auth/PhoneOtpAuth';
 import styles from './auth.module.css';
@@ -34,14 +35,20 @@ function LoginContent() {
             const user = result.user;
 
             if (user.email) {
-                // Save/Update user profile in 'customers' collection
-                await setDoc(doc(db, 'customers', user.uid), {
-                    name: user.displayName || 'Guest User',
-                    email: user.email.toLowerCase(),
-                    photoURL: user.photoURL,
-                    joinedDate: Timestamp.now(),
-                    // Use merge: true to avoid overwriting existing stats
-                }, { merge: true });
+                const synced = await syncUnifiedCustomerAccount(user, {
+                    fallbackName: user.displayName || 'Customer',
+                    emailHint: user.email,
+                });
+
+                if (!synced?.success) {
+                    // Offline fallback: Save/Update user profile in 'customers' collection
+                    await setDoc(doc(db, 'customers', user.uid), {
+                        name: user.displayName || 'Guest User',
+                        email: user.email.toLowerCase(),
+                        photoURL: user.photoURL,
+                        joinedDate: Timestamp.now(),
+                    }, { merge: true });
+                }
 
                 if (targetEmail && user.email.toLowerCase() !== targetEmail.toLowerCase()) {
                     toast.error(`Logged in as ${user.email}. Notice: Your order was placed under ${targetEmail}.`, { duration: 7000 });

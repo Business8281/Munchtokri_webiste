@@ -23,6 +23,7 @@ import {
 } from '@/lib/constants';
 import { tracker } from '@/lib/analytics/tracker';
 import { verifyRecaptcha } from '@/lib/recaptcha';
+import { normalizeIndianPhone10 } from '@/lib/phone';
 import styles from './checkout.module.css';
 
 const loadScript = (src: string): Promise<boolean> =>
@@ -156,7 +157,6 @@ export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnl
 
     const validateShippingForm = (): string => {
         if (!formData.fullName.trim()) return 'Full Name is required';
-        if (fullCodOnly && !formData.email.trim()) return 'Email Address is required';
         if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim()))
             return 'Please enter a valid email address';
         if (!formData.mobile.trim()) return 'Mobile Number is required for delivery & tracking updates';
@@ -210,6 +210,24 @@ export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnl
         });
         return () => unsub();
     }, []);
+
+    // Prefill checkout fields from unified Firestore customer profile (across Phone / Google / Magic Checkout)
+    useEffect(() => {
+        if (!customerData) return;
+        const profPhone = normalizeIndianPhone10(
+            customerData.normalizedPhone || customerData.phone || customerData.phoneNumber
+        );
+        setFormData(prev => ({
+            ...prev,
+            fullName: prev.fullName || (customerData.name && customerData.name !== 'Customer' ? customerData.name : ''),
+            email: prev.email || customerData.email || '',
+            mobile: prev.mobile || profPhone,
+            address: prev.address || customerData.address || '',
+            city: prev.city || customerData.city || '',
+            state: prev.state || customerData.state || 'Karnataka',
+            pincode: prev.pincode || customerData.pincode || '',
+        }));
+    }, [customerData]);
 
     // Auto-save address helper
     const autoSaveAddress = useCallback(async () => {
@@ -544,13 +562,16 @@ export default function LegacyCheckoutForm({ fullCodOnly = false }: { fullCodOnl
         }),
         [cartItems]);
 
-    const buildShippingDetails = useCallback(() => ({
-        mobile: formData.mobile.replace(/\D/g, ''),
-        address: formData.address.trim(),
-        city: formData.city.trim(),
-        state: formData.state.trim(),
-        pincode: formData.pincode.trim(),
-    }), [formData]);
+    const buildShippingDetails = useCallback(() => {
+        const clean10 = normalizeIndianPhone10(formData.mobile) || formData.mobile.replace(/\D/g, '');
+        return {
+            mobile: clean10,
+            address: formData.address.trim(),
+            city: formData.city.trim(),
+            state: formData.state.trim(),
+            pincode: formData.pincode.trim(),
+        };
+    }, [formData]);
 
     const handleApplyPromo = async (codeOverride?: string) => {
         const codeToTest = (codeOverride || promoCode).trim().toUpperCase();

@@ -193,6 +193,12 @@ export const onOrderCreated = onDocumentCreated(
     }
 
     try {
+      await syncCustomerAndPhoneOnOrderCreated(event.params.orderId, order);
+    } catch (syncErr) {
+      console.error("Failed to sync customer/phone on order created:", syncErr);
+    }
+
+    try {
       console.log(`Generating PDF for order: ${order.orderNumber}`);
       let pdfBuffer: Buffer | null = null;
       try {
@@ -1959,7 +1965,8 @@ async function saveMagicOrderToFirestore(params: {
       rzpCustomer.contact ||
       rzpShipping.contact ||
       "";
-    const mobile = rawMobile.trim() || "N/A";
+    const cleanedPhone10 = normalizePhone10(rawMobile);
+    const mobile = cleanedPhone10 || rawMobile.trim() || "N/A";
 
     const rawEmail =
       (clientShippingDetails?.email && clientShippingDetails.email !== "customer@munchtokri.com" ? clientShippingDetails.email : "") ||
@@ -1968,7 +1975,7 @@ async function saveMagicOrderToFirestore(params: {
       rzpCustomer.email ||
       rzpShipping.email ||
       "";
-    const customerEmail = rawEmail.trim() || "customer@munchtokri.com";
+    const customerEmail = isRealEmail(rawEmail) ? rawEmail.trim().toLowerCase() : (rawEmail.trim() || "customer@munchtokri.com");
 
     const rzpShippingLines = [rzpShipping.line1, rzpShipping.line2, rzpShipping.landmark].filter(Boolean).join(", ");
     const rawAddress =
@@ -2057,6 +2064,23 @@ async function saveMagicOrderToFirestore(params: {
       if (Object.keys(updateData).length > 0) {
         await existingDoc.ref.update(updateData);
         console.log("Updated placeholder details on existing order:", existingData.orderNumber, updateData);
+        try {
+          await syncCustomerAndPhoneOnOrderCreated(existingDoc.id, {
+            ...(existingData as OrderData),
+            customerName: updateData.customerName || existingData.customerName,
+            customerEmail: updateData.customerEmail || existingData.customerEmail,
+            shippingDetails: {
+              ...(existingData.shippingDetails || {}),
+              mobile: updateData["shippingDetails.mobile"] || existingData.shippingDetails?.mobile,
+              address: updateData["shippingDetails.address"] || existingData.shippingDetails?.address,
+              city: updateData["shippingDetails.city"] || existingData.shippingDetails?.city,
+              state: updateData["shippingDetails.state"] || existingData.shippingDetails?.state,
+              pincode: updateData["shippingDetails.pincode"] || existingData.shippingDetails?.pincode,
+            },
+          });
+        } catch (syncErr) {
+          console.warn("Customer sync after Magic backfill warning:", syncErr);
+        }
       }
 
       return {
@@ -2163,6 +2187,7 @@ async function saveMagicOrderToFirestore(params: {
         orderNumber: newOrderNumber,
         customerName: customerName || "Customer",
         customerEmail: customerEmail || "customer@munchtokri.com",
+        customerPhone: cleanedPhone10 || "",
         status: "Processing",
         amount: orderTotalStr,
         date: admin.firestore.FieldValue.serverTimestamp(),
@@ -3644,6 +3669,595 @@ export const verifyRecaptchaAssessment = onCall(
         err.message || "Failed to verify reCAPTCHA assessment"
       );
     }
+  }
+);
+
+const STAFF_ROLES = new Set(["admin", "manager", "employee", "editor"]);
+
+/**
+ * Extracts canonical 10-digit Indian mobile number, or empty string if invalid.
+ * @param {unknown} raw Raw phone input.
+ * @return {string} Normalized 10-digit number or empty string.
+ */
+function normalizePhone10(raw: unknown): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length === 10) return digits;
+  if (digits.length === 11 && digits.startsWith("0")) {
+    return digits.slice(1);
+  }
+  if (digits.length >= 12 && digits.startsWith("91")) {
+    return digits.slice(-10);
+  }
+  if (digits.length > 10) {
+    return digits.slice(-10);
+  }
+  return "";
+}
+
+/**
+ * Formats a normalized 10-digit Indian phone number as E.164 (+91XXXXXXXXXX).
+ * @param {unknown} raw Raw phone input.
+ * @return {string} E.164 phone or empty string.
+ */
+function normalizePhoneE164(raw: unknown): string {
+  const p10 = normalizePhone10(raw);
+  return p10 ? `+91${p10}` : "";
+}
+
+/**
+ * Returns true if the email is a real customer email rather than placeholder.
+ * @param {unknown} raw Email candidate.
+ * @return {boolean} Whether email is non-placeholder.
+ */
+function isRealEmail(raw: unknown): boolean {
+  const email = String(raw || "").trim().toLowerCase();
+  if (!email || !email.includes("@")) return false;
+  if (
+    email === "customer@munchtokri.com" ||
+    email === "orders@munchtokri.com" ||
+    email.endsWith("@munchtokri.in")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Returns possible stored formats for an Indian 10-digit phone number.
+ * @param {string} phone10 Normalized 10-digit number.
+ * @return {string[]} Deduplicated phone string variants.
+ */
+function getPhoneVariants(phone10: string): string[] {
+  if (!phone10) return [];
+  return Array.from(new Set([
+    phone10,
+    `+91${phone10}`,
+    `91${phone10}`,
+    `+91 ${phone10}`,
+    `0${phone10}`,
+  ]));
+}
+
+/**
+ * Finds all matching customer docs by UID, phone variants, or real email.
+ * @param {admin.firestore.Firestore} db Firestore instance.
+ * @param {Object} params Search keys.
+ * @return {Promise<Map<string, FirebaseFirestore.DocumentSnapshot>>} Matched docs.
+ */
+async function findMatchingCustomerDocs(
+  db: admin.firestore.Firestore,
+  params: {
+    uid?: string;
+    emails: string[];
+    phone10s: string[];
+  }
+): Promise<Map<string, FirebaseFirestore.DocumentSnapshot>> {
+  const matched = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+  const col = db.collection("customers");
+  const queries: Promise<FirebaseFirestore.QuerySnapshot | null>[] = [];
+
+  if (params.uid) {
+    const selfSnap = await col.doc(params.uid).get();
+    if (selfSnap.exists) {
+      matched.set(selfSnap.id, selfSnap);
+    }
+  }
+
+  for (const email of params.emails) {
+    if (!isRealEmail(email)) continue;
+    const clean = email.trim().toLowerCase();
+    queries.push(col.where("email", "==", clean).get().catch(() => null));
+  }
+
+  for (const p10 of params.phone10s) {
+    if (!p10) continue;
+    queries.push(col.where("normalizedPhone", "==", p10).get().catch(() => null));
+    for (const variant of getPhoneVariants(p10)) {
+      queries.push(col.where("phone", "==", variant).get().catch(() => null));
+      queries.push(
+        col.where("phoneNumber", "==", variant).get().catch(() => null)
+      );
+    }
+  }
+
+  const snaps = await Promise.all(queries);
+  for (const snap of snaps) {
+    if (!snap) continue;
+    for (const docSnap of snap.docs) {
+      matched.set(docSnap.id, docSnap);
+    }
+  }
+
+  return matched;
+}
+
+/**
+ * Merges customer addresses without duplicating identical street+pincode.
+ * @param {any[]} existingLists Existing address arrays.
+ * @return {any[]} Deduplicated addresses.
+ */
+function mergeSavedAddresses(existingLists: any[][]): any[] {
+  const seen = new Set<string>();
+  const merged: any[] = [];
+
+  for (const list of existingLists) {
+    if (!Array.isArray(list)) continue;
+    for (const addr of list) {
+      if (!addr || typeof addr !== "object") continue;
+      const street = String(addr.address || "").trim().toLowerCase();
+      const pin = String(addr.pincode || "").trim();
+      if (
+        !street ||
+        street === "standard delivery address" ||
+        street === "razorpay magic checkout delivery"
+      ) {
+        continue;
+      }
+      const key = `${street}::${pin}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(addr);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Normalizes phone fields on newly created orders and upserts/links
+ * a customer record in `customers` (even for unauthenticated guest Magic Checkout).
+ * @param {string} orderId Firestore order document ID.
+ * @param {OrderData & Record<string, any>} order Order payload.
+ */
+async function syncCustomerAndPhoneOnOrderCreated(
+  orderId: string,
+  order: OrderData & Record<string, any>
+): Promise<void> {
+  const db = admin.firestore();
+  const rawMobile = order.customerPhone || order.shippingDetails?.mobile || "";
+  const phone10 = normalizePhone10(rawMobile);
+  const rawEmail = order.customerEmail || "";
+  const cleanEmail = isRealEmail(rawEmail) ? rawEmail.trim().toLowerCase() : "";
+
+  const orderUpdate: Record<string, any> = {};
+  if (phone10) {
+    if (order.customerPhone !== phone10) {
+      orderUpdate.customerPhone = phone10;
+    }
+    if (
+      order.shippingDetails &&
+      order.shippingDetails.mobile !== phone10
+    ) {
+      orderUpdate["shippingDetails.mobile"] = phone10;
+    }
+  }
+  if (cleanEmail && order.customerEmail !== cleanEmail) {
+    orderUpdate.customerEmail = cleanEmail;
+  }
+
+  const emails = cleanEmail ? [cleanEmail] : [];
+  const phone10s = phone10 ? [phone10] : [];
+  const matchedDocs = await findMatchingCustomerDocs(db, {
+    uid: order.userId || undefined,
+    emails,
+    phone10s,
+  });
+
+  // Pick existing customer doc: explicit userId first, otherwise first match
+  let targetDocId = order.userId || "";
+  let existingData: Record<string, any> | null = null;
+  if (targetDocId && matchedDocs.has(targetDocId)) {
+    existingData = matchedDocs.get(targetDocId)?.data() || null;
+  } else if (matchedDocs.size > 0) {
+    const first = matchedDocs.values().next().value;
+    if (first) {
+      targetDocId = first.id;
+      existingData = first.data() || null;
+    }
+  } else if (phone10 || cleanEmail) {
+    targetDocId = phone10 ?
+      `phone_${phone10}` :
+      `guest_${cleanEmail.replace(/[^a-z0-9]/g, "_")}`;
+  }
+
+  if (targetDocId) {
+    if (!order.userId) {
+      orderUpdate.userId = targetDocId;
+    }
+
+    const sd = order.shippingDetails || {};
+    const validAddress =
+      sd.address &&
+      sd.address !== "Standard Delivery Address" &&
+      sd.address !== "Razorpay Magic Checkout Delivery";
+
+    const newAddressEntry = validAddress ? [{
+      id: `order_${order.orderNumber || orderId}`,
+      label: "Recent Order",
+      fullName: order.customerName || existingData?.name || "Customer",
+      mobile: phone10 || sd.mobile || "",
+      address: sd.address,
+      city: sd.city || "",
+      state: sd.state || "",
+      pincode: sd.pincode || "",
+      isDefault: !(existingData?.addresses?.length > 0),
+    }] : [];
+
+    const mergedAddresses = mergeSavedAddresses([
+      existingData?.addresses || [],
+      newAddressEntry,
+    ]);
+
+    const resolvedName =
+      (existingData?.name && existingData.name !== "Customer" &&
+        existingData.name !== "Guest User") ?
+        existingData.name :
+        (order.customerName && order.customerName !== "Customer" ?
+          order.customerName :
+          existingData?.name || "Customer");
+
+    const custPayload: Record<string, any> = {
+      uid: existingData?.uid || targetDocId,
+      name: resolvedName,
+      displayName: existingData?.displayName || resolvedName,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    if (cleanEmail && !isRealEmail(existingData?.email)) {
+      custPayload.email = cleanEmail;
+    } else if (existingData?.email) {
+      custPayload.email = existingData.email;
+    } else if (!existingData) {
+      custPayload.email = "";
+    }
+
+    const bestPhone10 =
+      phone10 ||
+      normalizePhone10(existingData?.normalizedPhone || existingData?.phone ||
+        existingData?.phoneNumber);
+    if (bestPhone10) {
+      custPayload.phone = bestPhone10;
+      custPayload.normalizedPhone = bestPhone10;
+      custPayload.phoneNumber = normalizePhoneE164(bestPhone10);
+    }
+
+    if (validAddress) {
+      if (!existingData?.address) custPayload.address = sd.address;
+      if (!existingData?.city && sd.city) custPayload.city = sd.city;
+      if (!existingData?.state && sd.state) custPayload.state = sd.state;
+      if (!existingData?.pincode && sd.pincode) custPayload.pincode = sd.pincode;
+    }
+    if (mergedAddresses.length > 0) {
+      custPayload.addresses = mergedAddresses;
+    }
+
+    if (!existingData) {
+      custPayload.role = "customer";
+      custPayload.isGuest = true;
+      custPayload.joinedDate = admin.firestore.FieldValue.serverTimestamp();
+      custPayload.createdAt = admin.firestore.FieldValue.serverTimestamp();
+    }
+
+    await db.collection("customers").doc(targetDocId).set(
+      custPayload,
+      { merge: true }
+    );
+  }
+
+  if (Object.keys(orderUpdate).length > 0) {
+    await db.collection("orders").doc(orderId).update(orderUpdate);
+  }
+}
+
+/**
+ * Unifies the signed-in user's customer profile across Phone OTP, Google login,
+ * and prior guest Magic Checkout orders, preventing duplicate customer accounts
+ * and linking all matching COD and Online orders to the active UID.
+ */
+export const syncAndUnifyCustomer = onCall(
+  { region: "asia-south1", invoker: "public", cors: true },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Sign-in is required to sync account."
+      );
+    }
+
+    const uid = request.auth.uid;
+    const tokenEmail = isRealEmail(request.auth.token?.email) ?
+      String(request.auth.token.email).trim().toLowerCase() :
+      "";
+    const tokenPhone10 = normalizePhone10(request.auth.token?.phone_number);
+
+    const hintEmail = isRealEmail(request.data?.emailHint) ?
+      String(request.data.emailHint).trim().toLowerCase() :
+      "";
+    const hintPhone10 = normalizePhone10(request.data?.phoneHint);
+    const fallbackName = String(request.data?.fallbackName || "").trim();
+    const photoURL = String(
+      request.auth.token?.picture || request.data?.photoURL || ""
+    ).trim();
+
+    const db = admin.firestore();
+    const initialEmails = Array.from(
+      new Set([tokenEmail, hintEmail].filter(Boolean))
+    );
+    const initialPhone10s = Array.from(
+      new Set([tokenPhone10, hintPhone10].filter(Boolean))
+    );
+
+    // 1. Discover matching customer docs and expand transitive email/phone links
+    const matchedDocs = await findMatchingCustomerDocs(db, {
+      uid,
+      emails: initialEmails,
+      phone10s: initialPhone10s,
+    });
+
+    // Expand once more using emails/phones found on already matched customer docs
+    const expandedEmails = new Set<string>(initialEmails);
+    const expandedPhones = new Set<string>(initialPhone10s);
+    for (const docSnap of matchedDocs.values()) {
+      const d = docSnap.data() || {};
+      if (isRealEmail(d.email)) expandedEmails.add(d.email.trim().toLowerCase());
+      if (Array.isArray(d.linkedEmails)) {
+        d.linkedEmails.forEach((em: unknown) => {
+          if (isRealEmail(em)) expandedEmails.add(String(em).trim().toLowerCase());
+        });
+      }
+      const p1 = normalizePhone10(d.normalizedPhone || d.phone || d.phoneNumber);
+      if (p1) expandedPhones.add(p1);
+      if (Array.isArray(d.linkedPhones)) {
+        d.linkedPhones.forEach((ph: unknown) => {
+          const pn = normalizePhone10(ph);
+          if (pn) expandedPhones.add(pn);
+        });
+      }
+    }
+
+    // Also inspect orders matching any known email/phone to discover cross-linked keys
+    const orderQuerySnaps: FirebaseFirestore.QuerySnapshot[] = [];
+    const orderCol = db.collection("orders");
+    const orderReads: Promise<FirebaseFirestore.QuerySnapshot | null>[] = [];
+    for (const em of expandedEmails) {
+      orderReads.push(
+        orderCol.where("customerEmail", "==", em).get().catch(() => null)
+      );
+    }
+    for (const p10 of expandedPhones) {
+      orderReads.push(
+        orderCol.where("customerPhone", "==", p10).get().catch(() => null)
+      );
+      for (const variant of getPhoneVariants(p10)) {
+        orderReads.push(
+          orderCol.where("shippingDetails.mobile", "==", variant).get()
+            .catch(() => null)
+        );
+      }
+    }
+    for (const snap of await Promise.all(orderReads)) {
+      if (snap) {
+        orderQuerySnaps.push(snap);
+        for (const oDoc of snap.docs) {
+          const od = oDoc.data();
+          if (isRealEmail(od.customerEmail)) {
+            expandedEmails.add(od.customerEmail.trim().toLowerCase());
+          }
+          const op = normalizePhone10(
+            od.customerPhone || od.shippingDetails?.mobile
+          );
+          if (op) expandedPhones.add(op);
+          if (od.userId && typeof od.userId === "string") {
+            const linkedCust = await db.collection("customers")
+              .doc(od.userId).get().catch(() => null);
+            if (linkedCust?.exists) {
+              matchedDocs.set(linkedCust.id, linkedCust);
+            }
+          }
+        }
+      }
+    }
+
+    // Re-query customers if orders revealed another phone/email
+    const finalCustomerDocs = await findMatchingCustomerDocs(db, {
+      uid,
+      emails: Array.from(expandedEmails),
+      phone10s: Array.from(expandedPhones),
+    });
+    for (const [id, snap] of matchedDocs.entries()) {
+      finalCustomerDocs.set(id, snap);
+    }
+
+    // 2. Build merged profile anchored at customers/{uid}
+    const selfData = finalCustomerDocs.get(uid)?.data() || {};
+    const allDocsList = Array.from(finalCustomerDocs.values());
+
+    const pickBestName = (): string => {
+      const candidates = [
+        selfData.name,
+        selfData.displayName,
+        String(request.auth?.token?.name || "").trim(),
+        fallbackName,
+        ...allDocsList.map((d) => d.data()?.name),
+      ];
+      for (const c of candidates) {
+        const val = String(c || "").trim();
+        if (val && val !== "Customer" && val !== "Guest User") return val;
+      }
+      return "Customer";
+    };
+
+    const bestEmail =
+      tokenEmail ||
+      (isRealEmail(selfData.email) ? selfData.email.trim().toLowerCase() : "") ||
+      Array.from(expandedEmails)[0] ||
+      "";
+    const bestPhone10 =
+      tokenPhone10 ||
+      normalizePhone10(
+        selfData.normalizedPhone || selfData.phone || selfData.phoneNumber
+      ) ||
+      Array.from(expandedPhones)[0] ||
+      "";
+
+    const mergedAddresses = mergeSavedAddresses(
+      allDocsList.map((d) => d.data()?.addresses || [])
+    );
+
+    let maxLoyalty = Number(selfData.loyaltyPoints) || 0;
+    let earliestJoin: any = selfData.joinedDate || selfData.createdAt || null;
+    let earliestMs = earliestJoin?.toMillis ? earliestJoin.toMillis() : Number.MAX_SAFE_INTEGER;
+    let isMemberFlag = Boolean(selfData.isMember);
+    let existingRole = String(selfData.role || "");
+
+    const duplicateIdsToDelete: string[] = [];
+    const linkedUids = new Set<string>([uid]);
+    for (const d of allDocsList) {
+      const data = d.data() || {};
+      linkedUids.add(d.id);
+      if (Array.isArray(data.linkedUids)) {
+        data.linkedUids.forEach((id: unknown) => {
+          if (typeof id === "string" && id) linkedUids.add(id);
+        });
+      }
+      if (d.id !== uid) {
+        const dRole = String(data.role || "");
+        maxLoyalty += Number(data.loyaltyPoints) || 0;
+        if (data.isMember) isMemberFlag = true;
+        if (!existingRole && dRole && !STAFF_ROLES.has(dRole)) {
+          existingRole = dRole;
+        }
+        const jd = data.joinedDate || data.createdAt;
+        const jMs = jd?.toMillis ? jd.toMillis() : Number.MAX_SAFE_INTEGER;
+        if (jMs < earliestMs) {
+          earliestMs = jMs;
+          earliestJoin = jd;
+        }
+        if (!STAFF_ROLES.has(dRole)) {
+          duplicateIdsToDelete.push(d.id);
+        }
+      }
+    }
+
+    const firstValidAddr = allDocsList
+      .map((d) => d.data() || {})
+      .find((d) => d.address && d.pincode);
+
+    const unifiedProfile: Record<string, any> = {
+      uid,
+      name: pickBestName(),
+      displayName: pickBestName(),
+      email: bestEmail,
+      phone: bestPhone10 || selfData.phone || "",
+      normalizedPhone: bestPhone10 || "",
+      phoneNumber: bestPhone10 ? normalizePhoneE164(bestPhone10) : (selfData.phoneNumber || ""),
+      photoURL: photoURL || selfData.photoURL || "",
+      address: selfData.address || firstValidAddr?.address || "",
+      city: selfData.city || firstValidAddr?.city || "",
+      state: selfData.state || firstValidAddr?.state || "",
+      pincode: selfData.pincode || firstValidAddr?.pincode || "",
+      addresses: mergedAddresses,
+      loyaltyPoints: maxLoyalty,
+      isMember: isMemberFlag,
+      isGuest: false,
+      role: existingRole || "customer",
+      linkedUids: Array.from(linkedUids),
+      linkedEmails: Array.from(expandedEmails),
+      linkedPhones: Array.from(expandedPhones),
+      joinedDate: earliestJoin || admin.firestore.FieldValue.serverTimestamp(),
+      createdAt: selfData.createdAt || earliestJoin || admin.firestore.FieldValue.serverTimestamp(),
+      lastLogin: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    await db.collection("customers").doc(uid).set(unifiedProfile, { merge: true });
+
+    // 3. Reassign all matching orders & memberships to canonical uid
+    const ordersToUpdate = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+    const uidOrderReads = Array.from(linkedUids).map((id) =>
+      orderCol.where("userId", "==", id).get().catch(() => null)
+    );
+    for (const snap of await Promise.all(uidOrderReads)) {
+      if (snap) {
+        snap.docs.forEach((d) => ordersToUpdate.set(d.id, d));
+      }
+    }
+    for (const snap of orderQuerySnaps) {
+      snap.docs.forEach((d) => ordersToUpdate.set(d.id, d));
+    }
+
+    let linkedOrdersCount = 0;
+    const batchWrites: Promise<unknown>[] = [];
+    for (const oDoc of ordersToUpdate.values()) {
+      const od = oDoc.data() || {};
+      const orderPatch: Record<string, any> = {};
+      if (od.userId !== uid) {
+        orderPatch.userId = uid;
+      }
+      const op = normalizePhone10(od.customerPhone || od.shippingDetails?.mobile);
+      if (op && od.customerPhone !== op) {
+        orderPatch.customerPhone = op;
+      }
+      if (Object.keys(orderPatch).length > 0) {
+        linkedOrdersCount += 1;
+        batchWrites.push(oDoc.ref.update(orderPatch));
+      }
+    }
+
+    // Reassign memberships if user had duplicate UIDs or matching email
+    const membershipCol = db.collection("memberships");
+    const membershipSnaps = await Promise.all([
+      ...duplicateIdsToDelete.map((id) =>
+        membershipCol.where("userId", "==", id).get().catch(() => null)
+      ),
+      ...Array.from(expandedEmails).map((em) =>
+        membershipCol.where("userEmail", "==", em).get().catch(() => null)
+      ),
+    ]);
+    for (const mSnap of membershipSnaps) {
+      if (!mSnap) continue;
+      for (const mDoc of mSnap.docs) {
+        if (mDoc.data()?.userId !== uid) {
+          batchWrites.push(mDoc.ref.update({ userId: uid }));
+        }
+      }
+    }
+
+    // Remove superseded duplicate/guest customer docs now that all fields/orders are merged
+    for (const dupId of duplicateIdsToDelete) {
+      batchWrites.push(db.collection("customers").doc(dupId).delete());
+    }
+
+    await Promise.all(batchWrites);
+
+    return {
+      success: true,
+      uid,
+      email: bestEmail,
+      phone: bestPhone10,
+      linkedEmails: Array.from(expandedEmails),
+      linkedPhones: Array.from(expandedPhones),
+      mergedFromIds: duplicateIdsToDelete,
+      linkedOrdersCount,
+    };
   }
 );
 

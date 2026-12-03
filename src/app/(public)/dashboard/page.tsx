@@ -7,6 +7,8 @@ import { auth, logOut, db as defaultDb } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useOrders, updateCustomerProfile, useCustomer } from '@/hooks/useFirestore';
 import { formatOrderDate } from '@/lib/analytics/engine';
+import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
+import { normalizeIndianPhone10, normalizeIndianPhoneE164 } from '@/lib/phone';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import {
@@ -168,8 +170,10 @@ function DashboardContent() {
     const { orders, loading: ordersLoading, error: ordersError, updateOrderStatus } = useOrders(
         user ? user.uid : null,
         false,
-        user ? user.email : null,
-        user ? user.phoneNumber : null
+        realtimeUserData?.email || (user ? user.email : null),
+        realtimeUserData?.normalizedPhone || realtimeUserData?.phone || (user ? user.phoneNumber : null),
+        realtimeUserData?.linkedEmails,
+        realtimeUserData?.linkedPhones
     );
 
     // Sync form with live realtimeUserData when it loads/changes, but ONLY if not in edit mode
@@ -193,6 +197,8 @@ function DashboardContent() {
         const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
+                // Ensure Google, Phone OTP, and prior Magic Checkout guest orders stay unified on one customer profile
+                syncUnifiedCustomerAccount(currentUser).catch(() => {});
             } else {
                 router.push('/login?redirect=/dashboard');
             }
@@ -279,13 +285,20 @@ function DashboardContent() {
         setSaveMessage({ text: '', type: '' });
 
         try {
+            const cleanPhone10 = normalizeIndianPhone10(profileFormData.phone);
+            const cleanE164 = normalizeIndianPhoneE164(profileFormData.phone);
             await updateCustomerProfile(user.uid, {
                 name: profileFormData.name,
-                phone: profileFormData.phone,
+                phone: cleanPhone10 || profileFormData.phone,
+                ...(cleanPhone10 ? { normalizedPhone: cleanPhone10, phoneNumber: cleanE164 } : {}),
                 address: profileFormData.address,
                 city: profileFormData.city,
                 state: profileFormData.state,
                 pincode: profileFormData.pincode
+            });
+            await syncUnifiedCustomerAccount(user, {
+                fallbackName: profileFormData.name,
+                phoneHint: cleanPhone10 || profileFormData.phone,
             });
 
             setSaveMessage({ text: 'Profile updated successfully!', type: 'success' });
@@ -699,10 +712,12 @@ function DashboardContent() {
                                 </div>
                                 <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
 
-                                    {/* Email (Always Read-Only) */}
+                                    {/* Email (Read-Only / Linked) */}
                                     <div>
                                         <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '0.25rem' }}>Email Address</p>
-                                        <p style={{ fontWeight: 500, color: '#94a3b8' }}>{user.email || 'Not provided'}</p>
+                                        <p style={{ fontWeight: 500, color: (realtimeUserData?.email || user.email) ? '#334155' : '#94a3b8' }}>
+                                            {realtimeUserData?.email || user.email || 'Not provided'}
+                                        </p>
                                     </div>
 
                                     {/* Phone Number */}

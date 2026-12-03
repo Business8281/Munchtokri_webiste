@@ -93,6 +93,7 @@ export interface Order {
     userId?: string;
     customerName: string;
     customerEmail?: string;
+    customerPhone?: string;
     status: string;
     amount: string;
     date: Timestamp | null;
@@ -154,6 +155,12 @@ export interface Customer {
     name: string;
     email: string;
     phone?: string;
+    normalizedPhone?: string;
+    phoneNumber?: string;
+    linkedEmails?: string[];
+    linkedPhones?: string[];
+    linkedUids?: string[];
+    isGuest?: boolean;
     address?: string;
     city?: string;
     state?: string;

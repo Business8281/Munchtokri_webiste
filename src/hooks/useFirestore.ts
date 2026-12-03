@@ -21,6 +21,7 @@ import {
 } from 'firebase/firestore';
 import { db as defaultDb } from '@/lib/firebase';
 import { useFirebase } from '@/contexts/FirebaseContext';
+import { getIndianPhoneCandidates, isRealCustomerEmail, normalizeIndianPhone10 } from '@/lib/phone';
 import { Product, Combo, Review, OrderItem, Order, Customer, Coupon, Membership } from '@/types';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -232,15 +233,20 @@ export const useOrders = (
     userId?: string | null,
     isAdmin: boolean = false,
     userEmail?: string | null,
-    userPhone?: string | null
+    userPhone?: string | null,
+    extraEmails?: string[],
+    extraPhones?: string[]
 ) => {
     const { db } = useFirebase();
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const extraEmailsKey = (extraEmails || []).join(',');
+    const extraPhonesKey = (extraPhones || []).join(',');
+
     useEffect(() => {
-        // Reset states whenever userId or userEmail changes
+        // Reset states whenever identity keys change
         setLoading(true);
         setError(null);
 
@@ -267,14 +273,21 @@ export const useOrders = (
             return () => unsubscribe();
         }
 
-        if (!userId && !userEmail) {
+        const emailList = Array.from(
+            new Set([userEmail, ...(extraEmails || [])].map(e => String(e || '').trim()).filter(isRealCustomerEmail))
+        );
+        const phoneInputList = Array.from(
+            new Set([userPhone, ...(extraPhones || [])].map(p => String(p || '').trim()).filter(Boolean))
+        );
+
+        if (!userId && emailList.length === 0 && phoneInputList.length === 0) {
             setOrders([]);
             setLoading(false);
             return;
         }
 
         // Customer context:
-        // Match orders by userId OR by customerEmail (from Razorpay Magic Checkout)
+        // Match orders by userId OR real customerEmail OR normalized phone (shippingDetails.mobile / customerPhone)
         const unsubscribes: (() => void)[] = [];
         const orderMap = new Map<string, Order>();
 
@@ -286,17 +299,26 @@ export const useOrders = (
             setError(null);
         };
 
+        const processSnapshot = (snapshot: any) => {
+            snapshot.docs.forEach((docSnap: any) => {
+                const data = docSnap.data();
+                orderMap.set(docSnap.id, { id: docSnap.id, ...data } as Order);
+                // Auto-link order to user's UID if previously placed as guest
+                if (userId && !data.userId) {
+                    try {
+                        updateDoc(docSnap.ref, { userId });
+                    } catch (_) {}
+                }
+            });
+            updateCombinedOrders();
+        };
+
         if (userId) {
             const qUser = query(collection(db, 'orders'), where('userId', '==', userId));
             unsubscribes.push(
                 onSnapshot(
                     qUser,
-                    (snapshot) => {
-                        snapshot.docs.forEach(docSnap => {
-                            orderMap.set(docSnap.id, { id: docSnap.id, ...docSnap.data() } as Order);
-                        });
-                        updateCombinedOrders();
-                    },
+                    processSnapshot,
                     (err) => {
                         console.warn('useOrders userId query error:', err);
                         setError(err.message);
@@ -306,92 +328,46 @@ export const useOrders = (
             );
         }
 
-        if (userEmail) {
-            const normalizedEmail = userEmail.trim().toLowerCase();
-            const qEmail = query(collection(db, 'orders'), where('customerEmail', '==', normalizedEmail));
-            unsubscribes.push(
-                onSnapshot(
-                    qEmail,
-                    (snapshot) => {
-                        snapshot.docs.forEach(docSnap => {
-                            const data = docSnap.data();
-                            orderMap.set(docSnap.id, { id: docSnap.id, ...data } as Order);
-                            // Auto-link order to user's UID if previously placed as guest
-                            if (userId && !data.userId) {
-                                try {
-                                    updateDoc(docSnap.ref, { userId });
-                                } catch (_) {}
-                            }
-                        });
-                        updateCombinedOrders();
-                    },
-                    (err) => {
-                        console.warn('useOrders customerEmail query error:', err);
-                    }
-                )
-            );
-
-            // Also check raw email if casing differed
-            if (userEmail.trim() !== normalizedEmail) {
-                const qEmailRaw = query(collection(db, 'orders'), where('customerEmail', '==', userEmail.trim()));
+        const queriedEmails = new Set<string>();
+        emailList.forEach((rawEmail) => {
+            const normalizedEmail = rawEmail.toLowerCase();
+            [normalizedEmail, rawEmail].forEach((candidate) => {
+                if (queriedEmails.has(candidate)) return;
+                queriedEmails.add(candidate);
+                const qEmail = query(collection(db, 'orders'), where('customerEmail', '==', candidate));
                 unsubscribes.push(
                     onSnapshot(
-                        qEmailRaw,
-                        (snapshot) => {
-                            snapshot.docs.forEach(docSnap => {
-                                const data = docSnap.data();
-                                orderMap.set(docSnap.id, { id: docSnap.id, ...data } as Order);
-                                if (userId && !data.userId) {
-                                    try {
-                                        updateDoc(docSnap.ref, { userId });
-                                    } catch (_) {}
-                                }
-                            });
-                            updateCombinedOrders();
-                        },
-                        () => {}
-                    )
-                );
-            }
-        }
-
-        if (userPhone) {
-            const digitsOnly = userPhone.replace(/\D/g, '');
-            const clean10Digit = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly;
-            const phoneCandidates = Array.from(
-                new Set([userPhone.trim(), clean10Digit, clean10Digit ? `+91${clean10Digit}` : ''].filter(Boolean))
-            );
-
-            phoneCandidates.forEach((candidatePhone) => {
-                const qPhone = query(
-                    collection(db, 'orders'),
-                    where('shippingDetails.mobile', '==', candidatePhone)
-                );
-                unsubscribes.push(
-                    onSnapshot(
-                        qPhone,
-                        (snapshot) => {
-                            snapshot.docs.forEach(docSnap => {
-                                const data = docSnap.data();
-                                orderMap.set(docSnap.id, { id: docSnap.id, ...data } as Order);
-                                if (userId && !data.userId) {
-                                    try {
-                                        updateDoc(docSnap.ref, { userId });
-                                    } catch (_) {}
-                                }
-                            });
-                            updateCombinedOrders();
-                        },
-                        () => {}
+                        qEmail,
+                        processSnapshot,
+                        (err) => {
+                            console.warn('useOrders customerEmail query error:', err);
+                        }
                     )
                 );
             });
-        }
+        });
+
+        const queriedPhone10s = new Set<string>();
+        const queriedMobileVariants = new Set<string>();
+        phoneInputList.forEach((rawPhone) => {
+            const p10 = normalizeIndianPhone10(rawPhone);
+            if (p10 && !queriedPhone10s.has(p10)) {
+                queriedPhone10s.add(p10);
+                const qCustPhone = query(collection(db, 'orders'), where('customerPhone', '==', p10));
+                unsubscribes.push(onSnapshot(qCustPhone, processSnapshot, () => {}));
+            }
+            getIndianPhoneCandidates(rawPhone).forEach((candidatePhone) => {
+                if (queriedMobileVariants.has(candidatePhone)) return;
+                queriedMobileVariants.add(candidatePhone);
+                const qMobile = query(collection(db, 'orders'), where('shippingDetails.mobile', '==', candidatePhone));
+                unsubscribes.push(onSnapshot(qMobile, processSnapshot, () => {}));
+            });
+        });
 
         return () => {
             unsubscribes.forEach(unsub => unsub());
         };
-    }, [db, userId, isAdmin, userEmail, userPhone]);
+    }, [db, userId, isAdmin, userEmail, userPhone, extraEmailsKey, extraPhonesKey]);
 
     const addOrder = useCallback(
         async (order: Omit<Order, 'id'>) => {
@@ -432,9 +408,24 @@ export const useOrders = (
                     const orderCollection = collection(db, 'orders');
                     const newOrderRef = doc(orderCollection);
                     newOrderId = newOrderRef.id;
+                    // Normalize phone fields for reliable order-to-user matching
+                    const normalizedPhone = normalizeIndianPhone10(
+                        order.customerPhone || order.shippingDetails?.mobile
+                    );
+                    const normalizedOrder = {
+                        ...order,
+                        customerPhone: normalizedPhone || order.customerPhone,
+                        shippingDetails: order.shippingDetails
+                            ? {
+                                  ...order.shippingDetails,
+                                  mobile: normalizedPhone || order.shippingDetails.mobile,
+                              }
+                            : undefined,
+                    };
+
                     // Create sanitized order object (remove undefined fields)
                     const sanitizedOrder = Object.fromEntries(
-                        Object.entries(order).filter(([_, v]) => v !== undefined)
+                        Object.entries(normalizedOrder).filter(([_, v]) => v !== undefined)
                     );
 
                     transaction.set(newOrderRef, {
@@ -641,9 +632,21 @@ export const useCustomers = (isAdmin: boolean = false) => {
 
         const updateState = () => {
             const aggregated = customersData.map(customer => {
-                const customerOrders = ordersData.filter(o => 
-                    o.userId === customer.id || o.customerEmail === customer.email
+                const custPhone10 = normalizeIndianPhone10(
+                    customer.normalizedPhone || customer.phone || customer.phoneNumber
                 );
+                const custEmail = String(customer.email || '').trim().toLowerCase();
+                const customerOrders = ordersData.filter(o => {
+                    if (o.userId === customer.id) return true;
+                    if (custEmail && isRealCustomerEmail(custEmail) && String(o.customerEmail || '').trim().toLowerCase() === custEmail) {
+                        return true;
+                    }
+                    if (custPhone10) {
+                        const orderPhone10 = normalizeIndianPhone10(o.customerPhone || o.shippingDetails?.mobile);
+                        if (orderPhone10 && orderPhone10 === custPhone10) return true;
+                    }
+                    return false;
+                });
                 
                 const totalSpent = customerOrders.reduce((sum, o) => {
                     const amt = parseFloat(o.amount.replace(/[^\d.-]/g, '')) || 0;

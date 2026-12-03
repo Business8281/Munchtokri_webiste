@@ -27,6 +27,10 @@ import { onAuthStateChanged, User, signInWithPopup, signOut } from 'firebase/aut
 import { collection, query, where, limit, onSnapshot, doc, setDoc, Timestamp } from 'firebase/firestore';
 import { toast, Toaster } from 'react-hot-toast';
 import { tracker } from '@/lib/analytics/tracker';
+import { useCustomer } from '@/hooks/useFirestore';
+import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
+import { isRealCustomerEmail, normalizeIndianPhone10 } from '@/lib/phone';
+import PhoneOtpAuth from '@/components/auth/PhoneOtpAuth';
 import styles from './success.module.css';
 
 function SuccessContent() {
@@ -38,6 +42,7 @@ function SuccessContent() {
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [authLoading, setAuthLoading] = useState(false);
     const [authMismatchAlert, setAuthMismatchAlert] = useState<{ signedInEmail: string; expectedEmail: string } | null>(null);
+    const { customer: unifiedCustomer } = useCustomer(currentUser?.uid || null);
 
     useEffect(() => {
         const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
@@ -108,12 +113,38 @@ function SuccessContent() {
         advancePaid === 0
     );
 
-    const customerEmail = order?.customerEmail && !order.customerEmail.includes('customer@munchtokri.com')
-        ? order.customerEmail
+    const customerEmail = isRealCustomerEmail(order?.customerEmail)
+        ? String(order.customerEmail).trim()
         : '';
-    const isEmailMatching = currentUser?.email && customerEmail
-        ? currentUser.email.toLowerCase() === customerEmail.toLowerCase()
-        : false;
+    const orderMobile10 = normalizeIndianPhone10(order?.customerPhone || order?.shippingDetails?.mobile);
+
+    const userKnownEmails = new Set<string>(
+        [
+            currentUser?.email,
+            unifiedCustomer?.email,
+            ...(unifiedCustomer?.linkedEmails || []),
+        ]
+            .filter(isRealCustomerEmail)
+            .map((e) => String(e).trim().toLowerCase())
+    );
+    const userKnownPhones = new Set<string>(
+        [
+            currentUser?.phoneNumber,
+            unifiedCustomer?.normalizedPhone,
+            unifiedCustomer?.phone,
+            unifiedCustomer?.phoneNumber,
+            ...(unifiedCustomer?.linkedPhones || []),
+        ]
+            .map((p) => normalizeIndianPhone10(p))
+            .filter(Boolean)
+    );
+
+    const isEmailMatching = Boolean(customerEmail && userKnownEmails.has(customerEmail.toLowerCase()));
+    const isPhoneMatching = Boolean(orderMobile10 && userKnownPhones.has(orderMobile10));
+    const isUidMatching = Boolean(currentUser?.uid && order?.userId === currentUser.uid);
+    const isOrderLinkedToCurrentUser = Boolean(
+        currentUser && (isUidMatching || isEmailMatching || isPhoneMatching)
+    );
 
     const handleGoogleLogin = async (targetEmail?: string) => {
         if (!auth || !googleProvider) {
@@ -135,13 +166,21 @@ function SuccessContent() {
             if (signedUser && signedUser.email) {
                 const loggedEmail = signedUser.email.toLowerCase();
 
-                // Update / merge customer record in Firestore
-                await setDoc(doc(db, 'customers', signedUser.uid), {
-                    name: signedUser.displayName || 'Guest User',
-                    email: loggedEmail,
-                    photoURL: signedUser.photoURL,
-                    joinedDate: Timestamp.now(),
-                }, { merge: true });
+                const synced = await syncUnifiedCustomerAccount(signedUser, {
+                    fallbackName: signedUser.displayName || 'Guest User',
+                    emailHint: loggedEmail,
+                    phoneHint: orderMobile10 || undefined,
+                });
+
+                if (!synced?.success) {
+                    // Offline fallback: Update / merge customer record in Firestore
+                    await setDoc(doc(db, 'customers', signedUser.uid), {
+                        name: signedUser.displayName || 'Guest User',
+                        email: loggedEmail,
+                        photoURL: signedUser.photoURL,
+                        joinedDate: Timestamp.now(),
+                    }, { merge: true });
+                }
 
                 const expected = (targetEmail || customerEmail || '').toLowerCase();
                 if (expected && loggedEmail !== expected) {
@@ -177,12 +216,12 @@ function SuccessContent() {
     };
 
     const handleTrackOrderClick = () => {
-        if (isEmailMatching) {
+        if (isOrderLinkedToCurrentUser || currentUser) {
             router.push('/dashboard');
         } else if (customerEmail) {
             handleGoogleLogin(customerEmail);
         } else {
-            router.push('/dashboard');
+            router.push('/login?redirect=/dashboard');
         }
     };
 
@@ -414,25 +453,25 @@ function SuccessContent() {
                 )}
 
                 {/* Account & Live Tracking Access Section */}
-                {customerEmail && (
+                {(customerEmail || orderMobile10) && (
                     <div style={{
-                        backgroundColor: isEmailMatching ? '#f0fdf4' : '#fffbeb',
-                        border: isEmailMatching ? '1.5px solid #86efac' : '2px solid #f59e0b',
+                        backgroundColor: isOrderLinkedToCurrentUser ? '#f0fdf4' : '#fffbeb',
+                        border: isOrderLinkedToCurrentUser ? '1.5px solid #86efac' : '2px solid #f59e0b',
                         borderRadius: '0.85rem',
                         padding: '1.35rem',
                         marginBottom: '2rem',
                         textAlign: 'left',
                         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.03)'
                     }}>
-                        {isEmailMatching ? (
-                            /* Case A: Already logged in with matching email */
+                        {isOrderLinkedToCurrentUser ? (
+                            /* Case A: Already logged in with matching email or mobile number */
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#15803d', fontWeight: 800, fontSize: '1rem', marginBottom: '0.4rem' }}>
                                     <CheckCircle2 size={20} color="#16a34a" />
                                     <span>Order Linked to Your Account</span>
                                 </div>
                                 <p style={{ margin: '0 0 0.85rem', fontSize: '0.9rem', color: '#166534', lineHeight: 1.55 }}>
-                                    You are logged in with <strong>{customerEmail}</strong>. This order is saved to your account. You can view live courier movement, download official tax invoices, and request order cancellation/refunds anytime from your dashboard.
+                                    You are signed in{currentUser?.phoneNumber ? ` with ${currentUser.phoneNumber}` : currentUser?.email ? ` with ${currentUser.email}` : ''}. All your previous COD and Online orders placed under this mobile number or email are available in your dashboard.
                                 </p>
                                 <button
                                     onClick={() => router.push('/dashboard')}
@@ -455,44 +494,38 @@ function SuccessContent() {
                                 </button>
                             </div>
                         ) : currentUser ? (
-                            /* Case B: Logged in with different email */
+                            /* Case B: Logged in with different email/phone */
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#b45309', fontWeight: 800, fontSize: '1rem', marginBottom: '0.4rem' }}>
                                     <AlertTriangle size={20} color="#d97706" />
-                                    <span>Account Mismatch: Login Required as {customerEmail}</span>
+                                    <span>Link This Order to Track in Dashboard</span>
                                 </div>
                                 <p style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', color: '#78350f', lineHeight: 1.55 }}>
-                                    You are currently logged in as <strong>{currentUser.email}</strong>, but this order was placed under <strong>{customerEmail}</strong>.
-                                    <br />
-                                    Orders in your dashboard are strictly filtered by your registered email. To track live shipping, view tax invoices, or request order cancellation, please log in with <strong>{customerEmail}</strong>.
+                                    You are currently signed in as <strong>{currentUser.email || currentUser.phoneNumber}</strong>, while this order used{' '}
+                                    <strong>{orderMobile10 ? `+91 ${orderMobile10}` : ''}{orderMobile10 && customerEmail ? ' / ' : ''}{customerEmail}</strong>.
                                 </p>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
-                                    <button
-                                        onClick={() => handleGoogleLogin(customerEmail)}
-                                        disabled={authLoading}
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '0.6rem',
-                                            padding: '0.65rem 1.2rem',
-                                            backgroundColor: '#0f172a',
-                                            color: '#ffffff',
-                                            borderRadius: '8px',
-                                            fontWeight: 700,
-                                            fontSize: '0.88rem',
-                                            border: 'none',
-                                            cursor: 'pointer'
-                                        }}
-                                    >
-                                        <svg width="18" height="18" viewBox="0 0 24 24">
-                                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.27.81-.57z" />
-                                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                                            <path fill="none" d="M1 1h22v22H1z" />
-                                        </svg>
-                                        <span>{authLoading ? 'Switching Account...' : `Switch Account & Log In with ${customerEmail}`}</span>
-                                    </button>
+                                    {customerEmail && (
+                                        <button
+                                            onClick={() => handleGoogleLogin(customerEmail)}
+                                            disabled={authLoading}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '0.6rem',
+                                                padding: '0.65rem 1.2rem',
+                                                backgroundColor: '#0f172a',
+                                                color: '#ffffff',
+                                                borderRadius: '8px',
+                                                fontWeight: 700,
+                                                fontSize: '0.88rem',
+                                                border: 'none',
+                                                cursor: 'pointer'
+                                            }}
+                                        >
+                                            <span>{authLoading ? 'Switching Account...' : `Log In with ${customerEmail}`}</span>
+                                        </button>
+                                    )}
                                     <button
                                         onClick={() => router.push('/dashboard')}
                                         style={{
@@ -506,38 +539,66 @@ function SuccessContent() {
                                             cursor: 'pointer'
                                         }}
                                     >
-                                        Proceed with {currentUser.email}
+                                        Proceed to Dashboard
                                     </button>
                                 </div>
                             </div>
                         ) : (
-                            /* Case C: Guest Checkout (Not logged in) */
+                            /* Case C: Guest Checkout (Magic Checkout with Phone and/or Email) */
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#92400e', fontWeight: 800, fontSize: '1.05rem', marginBottom: '0.4rem' }}>
                                     <LogIn size={20} color="#b45309" />
-                                    <span>Log in with Google to Track Your Order</span>
+                                    <span>Sign In to View All Your Orders in Dashboard</span>
                                 </div>
-                                <p style={{ margin: '0 0 0.6rem', fontSize: '0.9rem', color: '#78350f', lineHeight: 1.55 }}>
-                                    You completed checkout as a guest under:
+                                <p style={{ margin: '0 0 0.65rem', fontSize: '0.9rem', color: '#78350f', lineHeight: 1.55 }}>
+                                    Sign in with the same mobile number or email used at checkout to view all your past and current COD &amp; Online orders in one unified account:
                                 </p>
-                                <div style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.4rem',
-                                    padding: '0.4rem 0.85rem',
-                                    backgroundColor: '#fed7aa',
-                                    color: '#7c2d12',
-                                    borderRadius: '6px',
-                                    fontWeight: 700,
-                                    fontSize: '0.92rem',
-                                    marginBottom: '0.85rem'
-                                }}>
-                                    <Mail size={16} />
-                                    <span>{customerEmail}</span>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                                    {orderMobile10 && (
+                                        <div style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.4rem',
+                                            padding: '0.4rem 0.85rem',
+                                            backgroundColor: '#fed7aa',
+                                            color: '#7c2d12',
+                                            borderRadius: '6px',
+                                            fontWeight: 700,
+                                            fontSize: '0.9rem',
+                                        }}>
+                                            <Phone size={15} />
+                                            <span>+91 {orderMobile10}</span>
+                                        </div>
+                                    )}
+                                    {customerEmail && (
+                                        <div style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.4rem',
+                                            padding: '0.4rem 0.85rem',
+                                            backgroundColor: '#fed7aa',
+                                            color: '#7c2d12',
+                                            borderRadius: '6px',
+                                            fontWeight: 700,
+                                            fontSize: '0.9rem',
+                                        }}>
+                                            <Mail size={15} />
+                                            <span>{customerEmail}</span>
+                                        </div>
+                                    )}
                                 </div>
-                                <p style={{ margin: '0 0 1rem', fontSize: '0.88rem', color: '#78350f', lineHeight: 1.55 }}>
-                                    To access real-time courier tracking, download official GST tax invoices, or request order cancellation/refunds, <strong>you must log in with this same Google email ({customerEmail})</strong>.
-                                </p>
+
+                                <div style={{ marginBottom: '0.9rem' }}>
+                                    <PhoneOtpAuth
+                                        compact
+                                        defaultPhone={orderMobile10}
+                                        ctaLabel="Send OTP & Track Order"
+                                        onSuccess={() => {
+                                            toast.success('Signed in! Opening your dashboard...');
+                                            setTimeout(() => router.push('/dashboard'), 700);
+                                        }}
+                                    />
+                                </div>
 
                                 {authMismatchAlert && (
                                     <div style={{
@@ -550,13 +611,13 @@ function SuccessContent() {
                                         color: '#991b1b',
                                         lineHeight: 1.45
                                     }}>
-                                        <strong>⚠️ Account Notice:</strong> You just signed in with <b>{authMismatchAlert.signedInEmail}</b>, but this order was placed under <b>{authMismatchAlert.expectedEmail}</b>. Only orders placed under your signed-in email are visible in your dashboard. Please click below to choose <b>{authMismatchAlert.expectedEmail}</b>.
+                                        <strong>⚠️ Account Notice:</strong> You signed in with <b>{authMismatchAlert.signedInEmail}</b>, while this order used <b>{authMismatchAlert.expectedEmail}</b>.
                                     </div>
                                 )}
 
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
                                     <button
-                                        onClick={() => handleGoogleLogin(customerEmail)}
+                                        onClick={() => handleGoogleLogin(customerEmail || undefined)}
                                         disabled={authLoading}
                                         style={{
                                             display: 'inline-flex',
@@ -580,10 +641,10 @@ function SuccessContent() {
                                             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
                                             <path fill="none" d="M1 1h22v22H1z" />
                                         </svg>
-                                        <span>{authLoading ? 'Signing in...' : `Track Your Order (Continue with Google)`}</span>
+                                        <span>{authLoading ? 'Signing in...' : 'Continue with Google'}</span>
                                     </button>
                                     <Link
-                                        href={`/login?email=${encodeURIComponent(customerEmail)}&orderNumber=${encodeURIComponent(orderNumber || '')}&redirect=/dashboard`}
+                                        href={`/login?${customerEmail ? `email=${encodeURIComponent(customerEmail)}&` : ''}orderNumber=${encodeURIComponent(orderNumber || '')}&redirect=/dashboard`}
                                         style={{
                                             fontSize: '0.85rem',
                                             color: '#2563eb',
@@ -591,7 +652,7 @@ function SuccessContent() {
                                             fontWeight: 600
                                         }}
                                     >
-                                        Go to Standard Login Page
+                                        Open Login Page
                                     </Link>
                                 </div>
                             </div>
@@ -613,7 +674,7 @@ function SuccessContent() {
                             <LayoutDashboard size={20} />
                         )}
                         <span>
-                            {isEmailMatching
+                            {isOrderLinkedToCurrentUser
                                 ? 'Track Your Order'
                                 : customerEmail
                                 ? `Track Your Order (${customerEmail})`
