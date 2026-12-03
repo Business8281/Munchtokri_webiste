@@ -103,7 +103,7 @@ export default function OrdersPage() {
                 await updateVelocityShipment(orderId, {
                     orderId: String(data.order_id),
                     shipmentId: String(data.shipment_id),
-                    awbCode: String(data.awb_code)
+                    awbCode: String(data.awb_code || '')
                 });
                 showNotification(`Order shipped successfully! Velocity ID: ${data.order_id}`, 'success', { title: 'Shipment Created' });
             } else {

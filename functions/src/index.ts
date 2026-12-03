@@ -1457,7 +1457,11 @@ export const createVelocityOrder = onCall(
     }
 
     try {
-      const orderAmount = parseFloat(order.amount.replace("₹", "").replace(",", ""));
+      if (!order.shippingDetails || !order.shippingDetails.address || !order.shippingDetails.pincode) {
+        throw new HttpsError("failed-precondition", "Order shipping address and pincode are required for Velocity");
+      }
+
+      const orderAmount = parseFloat(String(order.amount || "0").replace(/[^0-9.]/g, "")) || 0;
       const isCod =
         order.method?.payment === "COD" ||
         order.method?.payment === "Cash on Delivery (COD)" ||
@@ -1496,18 +1500,24 @@ export const createVelocityOrder = onCall(
           `100% COD Order: Collect Full Amount Rs. ${codBalanceToCollect.toFixed(2)} on delivery`) :
         `Prepaid Order: Fully Paid Online (Rs. ${orderAmount.toFixed(2)})`;
 
+      const safeCustomerName = (order.customerName || "Customer").trim();
+      const firstName = safeCustomerName.split(" ")[0] || "Customer";
+      const lastName = safeCustomerName.split(" ").slice(1).join(" ") || "Customer";
+      const cleanAddress = String(order.shippingDetails.address || "").trim();
+      const cleanPincode = String(order.shippingDetails.pincode || "").replace(/\D/g, "").slice(0, 6);
+
       const velocityOrder = {
         order_id: order.orderNumber || orderId,
         order_date: new Date().toISOString().slice(0, 16).replace("T", " "),
         carrier_id: "",
-        billing_customer_name: order.customerName.split(" ")[0] || "Customer",
-        billing_last_name: order.customerName.split(" ").slice(1).join(" ") || "Name",
-        billing_address: order.shippingDetails.address.length < 10 ?
-          `${order.shippingDetails.address} - Address Details` :
-          order.shippingDetails.address,
-        billing_city: order.shippingDetails.city,
-        billing_pincode: order.shippingDetails.pincode,
-        billing_state: order.shippingDetails.state,
+        billing_customer_name: firstName,
+        billing_last_name: lastName,
+        billing_address: cleanAddress.length < 10 ?
+          `${cleanAddress} - Address Details` :
+          cleanAddress,
+        billing_city: order.shippingDetails.city || "Bengaluru",
+        billing_pincode: cleanPincode || "560001",
+        billing_state: order.shippingDetails.state || "Karnataka",
         billing_country: "India",
         billing_email: cleanEmail,
         billing_phone: cleanPhone,
@@ -1515,18 +1525,40 @@ export const createVelocityOrder = onCall(
         customer_note: codInstruction,
         shipping_is_billing: true,
         print_label: true,
-        order_items: order.items.map((item: OrderItem) => {
+        order_items: (order.items || []).map((item: OrderItem) => {
           const cat = item.category?.toLowerCase();
-          const isCustomMix = cat === 'custom mix' || item.category === 'Custom Mix' || item.name.startsWith('Custom Mix (');
-          const isCombo = (cat === 'combos' || cat === 'combo' || item.baseWeight === 1) && !isCustomMix;
-          const units = isCustomMix ? 1 : (isCombo ? item.quantity : Math.max(1, Math.floor(item.quantity / (item.baseWeight || 100))));
+          const isCustomMix = cat === "custom mix" || item.category === "Custom Mix" || String(item.name || "").startsWith("Custom Mix (");
+          const isCombo = (cat === "combos" || cat === "combo" || item.baseWeight === 1) && !isCustomMix;
+          const baseWeight = Number(item.baseWeight) || 100;
+          const qty = Number(item.quantity) || 1;
+          const price = Number(item.price) || 0;
+
+          let units = 1;
+          let sellingPrice = price;
+          if (isCustomMix) {
+            units = 1;
+            sellingPrice = Math.round(price * 100) / 100;
+          } else if (isCombo) {
+            units = Math.max(1, Math.round(qty));
+            sellingPrice = Math.round(price * 100) / 100;
+          } else {
+            const totalItemPrice = (price / baseWeight) * qty;
+            if (qty >= baseWeight && qty % baseWeight === 0) {
+              units = Math.max(1, Math.round(qty / baseWeight));
+              sellingPrice = Math.round(price * 100) / 100;
+            } else {
+              units = 1;
+              sellingPrice = Math.round(totalItemPrice * 100) / 100;
+            }
+          }
+
           return {
             name: item.name,
             sku: item.productId || item.name,
             units: units,
-            selling_price: isCustomMix ? item.price : item.price / units, // Estimate per unit
+            selling_price: sellingPrice,
             discount: 0,
-            tax: 0
+            tax: 0,
           };
         }),
         payment_method: isCod ? "COD" : "PREPAID",
@@ -1536,7 +1568,7 @@ export const createVelocityOrder = onCall(
         breadth: 10,
         height: 10,
         weight: 0.5,
-        warehouse_id: velocityWarehouseId.value().trim()
+        warehouse_id: velocityWarehouseId.value().trim(),
       };
 
       console.log("Requesting Velocity order creation...");
@@ -1557,17 +1589,18 @@ export const createVelocityOrder = onCall(
         throw new Error(JSON.stringify(response.data));
       }
 
-      const payload = response.data.payload;
+      const payload = response.data.payload || {};
       const shipmentData = {
-        order_id: payload.order_id,
-        shipment_id: payload.shipment_id,
-        awb_code: payload.awb_code
+        order_id: String(payload.order_id || order.orderNumber || orderId),
+        shipment_id: String(payload.shipment_id || ""),
+        awb_code: String(payload.awb_code || payload.awb || ""),
       };
 
       await orderRef.update({
         velocityOrderId: shipmentData.order_id,
         velocityShipmentId: shipmentData.shipment_id,
         velocityAWB: shipmentData.awb_code,
+        courierName: "Velocity Express",
         status: "Dispatched",
       });
 
