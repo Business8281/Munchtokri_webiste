@@ -4,7 +4,6 @@ import Button from '@/components/ui/Button/Button';
 import styles from './ProductCard.module.css';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
-import { useStoreSettings } from '@/hooks/useStoreSettings';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShoppingBag, Zap, Loader2 } from 'lucide-react';
@@ -48,8 +47,6 @@ const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
     const { addToCart, setIsCartOpen } = useCart();
     const { openMagicCheckout, isLoading: isMagicLoading } = useMagicCheckout();
-    const { settings: storeSettings, loading: settingsLoading } = useStoreSettings();
-    const showMagicBuyNow = !settingsLoading && storeSettings.codMode !== 'full';
     const router = useRouter();
     const sortedVariants = useMemo(() => sortComboVariantsLowToHigh(variants), [variants]);
     const [selectedVariantIdx, setSelectedVariantIdx] = useState<number>(0);
@@ -264,23 +261,20 @@ const ProductCard: React.FC<ProductCardProps> = ({
                             className={styles.cartBtn}
                             onClick={(e) => handleAddToCart(e, true)}
                             title="Add to Cart"
-                            style={!showMagicBuyNow ? { flex: 1 } : undefined}
                         >
                             <ShoppingBag size={14} />
                             <span>Add to Cart</span>
                         </button>
-                        {showMagicBuyNow && (
-                            <button
-                                type="button"
-                                className={styles.buyNowBtn}
-                                onClick={handleBuyNow}
-                                title="Buy Now"
-                                disabled={isMagicLoading}
-                            >
-                                {isMagicLoading ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Zap size={14} />}
-                                <span>{isMagicLoading ? 'Opening...' : 'Buy Now'}</span>
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            className={styles.buyNowBtn}
+                            onClick={handleBuyNow}
+                            title="Buy Now"
+                            disabled={isMagicLoading}
+                        >
+                            {isMagicLoading ? <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <Zap size={14} />}
+                            <span>{isMagicLoading ? 'Opening...' : 'Buy Now'}</span>
+                        </button>
                     </div>
                 )}
             </div>

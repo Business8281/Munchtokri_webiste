@@ -635,7 +635,7 @@ export default function SettingsPage() {
                                                         Enable Full COD (100% COD — Old Method)
                                                     </div>
                                                     <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.2rem', lineHeight: 1.4 }}>
-                                                        Compulsory login + complete delivery details + 100% COD only. Hides Pay Now &amp; Magic Checkout buttons.
+                                                        Pay Online uses Magic Checkout; COD uses compulsory login + complete delivery details + 100% Cash on Delivery (no advance payment).
                                                     </div>
                                                 </div>
                                             </label>

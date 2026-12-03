@@ -15,7 +15,6 @@ import { tracker } from '@/lib/analytics/tracker';
 import { ShoppingBag, Zap } from 'lucide-react';
 import RazorpayMagicCheckoutWidget from '@/components/ui/RazorpayMagicCheckoutWidget/RazorpayMagicCheckoutWidget';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
-import { useStoreSettings } from '@/hooks/useStoreSettings';
 import styles from './product.module.css';
 
 interface Product {
@@ -45,8 +44,6 @@ export default function ProductDetailsClient({ productId }: { productId: string 
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const { addToCart, setIsCartOpen } = useCart();
     const { openMagicCheckout, isLoading: isMagicCheckoutLoading } = useMagicCheckout();
-    const { settings: storeSettings, loading: settingsLoading } = useStoreSettings();
-    const showMagicBuyNow = !settingsLoading && storeSettings.codMode !== 'full';
 
     const {
         reviews,
@@ -275,16 +272,14 @@ export default function ProductDetailsClient({ productId }: { productId: string 
                                 Add to Cart
                             </Button>
 
-                            {/* 1-Click Magic Checkout Widget (hidden in Full 100% COD mode) */}
-                            {showMagicBuyNow && (
-                                <RazorpayMagicCheckoutWidget
-                                    onBuyNow={handleBuyNow}
-                                    disabled={product.inventoryStatus !== 'In Stock'}
-                                    loading={isMagicCheckoutLoading}
-                                    buttonText="Buy Now"
-                                    showProtectionBar={true}
-                                />
-                            )}
+                            {/* 1-Click Magic Checkout Widget */}
+                            <RazorpayMagicCheckoutWidget
+                                onBuyNow={handleBuyNow}
+                                disabled={product.inventoryStatus !== 'In Stock'}
+                                loading={isMagicCheckoutLoading}
+                                buttonText="Buy Now"
+                                showProtectionBar={true}
+                            />
                         </div>
 
                         {/* Full Overview */}

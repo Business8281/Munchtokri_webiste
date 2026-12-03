@@ -126,8 +126,8 @@ function CheckoutContent() {
         );
     }
 
-    // ── Mode: Full 100% COD (Old Method — Compulsory Login + Complete Details + COD Only) ──
-    if (storeSettings.codMode === 'full') {
+    // ── Mode: Full 100% COD when user selects COD (?method=cod) ──
+    if (storeSettings.codMode === 'full' && isCodParam) {
         if (!authChecked) {
             return (
                 <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -204,7 +204,7 @@ function CheckoutContent() {
                                 <Link href="/shop" style={{ fontSize: '0.85rem', color: '#64748b', textDecoration: 'none', fontWeight: 600 }}>
                                     ← Back to Shop
                                 </Link>
-                                <Link href="/login?redirect=/checkout" style={{ fontSize: '0.85rem', color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}>
+                                <Link href="/login?redirect=/checkout?method=cod" style={{ fontSize: '0.85rem', color: '#2563eb', textDecoration: 'underline', fontWeight: 600 }}>
                                     Open Login Page
                                 </Link>
                             </div>
@@ -324,6 +324,71 @@ function CheckoutContent() {
                                 showProtectionBar={true}
                             />
 
+                            {storeSettings.codMode === 'full' && (
+                            <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', textAlign: 'left' }}>
+                                <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#64748b', textAlign: 'center' }}>
+                                    Prefer Cash on Delivery?
+                                </p>
+                                {(() => {
+                                    const isFreeShip = !storeSettings.enableFlatRateShipping || cartTotal >= storeSettings.freeShippingThreshold;
+                                    const shipFee = isFreeShip ? 0 : storeSettings.shippingRate;
+                                    const codExtra = storeSettings.codPrice || 0;
+                                    const effectiveCodTotal = cartTotal + shipFee + codExtra;
+                                    return (
+                                        <>
+                                            <div style={{
+                                                margin: '0 0 0.6rem 0',
+                                                padding: '0.65rem 0.85rem',
+                                                backgroundColor: '#fffbeb',
+                                                border: '1px dashed #f59e0b',
+                                                borderRadius: '8px',
+                                                fontSize: '0.82rem',
+                                                color: '#92400e',
+                                            }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '0.25rem' }}>
+                                                    <span>📦 Cash on Delivery (100% COD)</span>
+                                                    <span>Total: ₹{effectiveCodTotal.toFixed(2)}</span>
+                                                </div>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', fontWeight: 600 }}>
+                                                    <span>• Pay Online Now:</span>
+                                                    <span>₹0.00</span>
+                                                </div>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#78350f', fontWeight: 600 }}>
+                                                    <span>• Payable on Delivery (100%):</span>
+                                                    <span>₹{effectiveCodTotal.toFixed(2)}</span>
+                                                </div>
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => router.push('/checkout?method=cod')}
+                                                style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    gap: '0.5rem',
+                                                    width: '100%',
+                                                    padding: '0.85rem 1rem',
+                                                    backgroundColor: '#ffffff',
+                                                    border: '2px solid #ef4444',
+                                                    borderRadius: '8px',
+                                                    color: '#ef4444',
+                                                    fontWeight: 700,
+                                                    fontSize: '0.9rem',
+                                                    cursor: 'pointer',
+                                                    boxSizing: 'border-box',
+                                                    transition: 'all 0.2s ease',
+                                                }}
+                                            >
+                                                <Truck size={18} />
+                                                Cash on Delivery (100% COD — ₹{effectiveCodTotal.toFixed(2)})
+                                            </button>
+                                        </>
+                                    );
+                                })()}
+                            </div>
+                            )}
+
                             {storeSettings.codMode === 'partial' && (
                             <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #e2e8f0', textAlign: 'left' }}>
                                 <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#64748b', textAlign: 'center' }}>
@@ -405,7 +470,7 @@ function CheckoutContent() {
                                     <CheckCircle2 className={styles.trustIcon} size={18} />
                                     <span>UPI (Google Pay, PhonePe, Paytm), Cards & NetBanking</span>
                                 </div>
-                                {storeSettings.codMode === 'partial' && (
+                                {(storeSettings.codMode === 'partial' || storeSettings.codMode === 'full') && (
                                     <div className={styles.trustItem}>
                                         <CheckCircle2 className={styles.trustIcon} size={18} />
                                         <span>Cash on Delivery (COD) supported</span>

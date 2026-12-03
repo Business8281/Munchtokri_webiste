@@ -203,83 +203,6 @@ export default function CartDrawer() {
                                 <Loader2 className="animate-spin" size={18} />
                                 <span>Loading checkout options...</span>
                             </div>
-                        ) : storeSettings.codMode === 'full' ? (
-                            (() => {
-                                const isFreeShipping = !storeSettings.enableFlatRateShipping || cartTotal >= storeSettings.freeShippingThreshold;
-                                const shippingFee = isFreeShipping ? 0 : storeSettings.shippingRate;
-                                const codExtra = storeSettings.codPrice || 0;
-                                const fullCodTotal = cartTotal + shippingFee + codExtra;
-
-                                return (
-                                    <>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#64748b', marginBottom: '0.25rem' }}>
-                                            <span>Subtotal</span>
-                                            <span>₹{cartTotal.toFixed(2)}</span>
-                                        </div>
-
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#64748b', marginBottom: '0.25rem' }}>
-                                            <span>Delivery Fee</span>
-                                            <span style={{ color: isFreeShipping ? '#16a34a' : '#0f172a', fontWeight: isFreeShipping ? 700 : 600 }}>
-                                                {isFreeShipping ? 'FREE' : `+ ₹${shippingFee.toFixed(2)}`}
-                                            </span>
-                                        </div>
-
-                                        {codExtra > 0 && (
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', color: '#64748b', marginBottom: '0.35rem' }}>
-                                                <span>COD Extra Charge</span>
-                                                <span>+ ₹{codExtra.toFixed(2)}</span>
-                                            </div>
-                                        )}
-
-                                        <div className={styles.totals} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem', marginTop: '0.2rem', marginBottom: '0.35rem' }}>
-                                            <span>Total (100% COD)</span>
-                                            <span>₹{fullCodTotal.toFixed(2)}</span>
-                                        </div>
-
-                                        <div style={{
-                                            margin: '0.35rem 0 0.75rem 0',
-                                            padding: '0.45rem 0.65rem',
-                                            backgroundColor: '#fffbeb',
-                                            border: '1px solid #fcd34d',
-                                            borderRadius: '6px',
-                                            fontSize: '0.78rem',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            color: '#92400e',
-                                        }}>
-                                            <span>💵 100% Cash on Delivery</span>
-                                            <span style={{ fontWeight: 700 }}>Login + Full Address Required</span>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setIsCartOpen(false);
-                                                router.push('/checkout');
-                                            }}
-                                            style={{
-                                                width: '100%',
-                                                padding: '0.85rem 1rem',
-                                                backgroundColor: 'var(--primary, #0d9488)',
-                                                border: 'none',
-                                                borderRadius: '8px',
-                                                color: '#ffffff',
-                                                fontWeight: 700,
-                                                fontSize: '0.95rem',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                gap: '0.5rem',
-                                                cursor: 'pointer',
-                                            }}
-                                        >
-                                            <Truck size={18} />
-                                            Proceed to COD Checkout
-                                        </button>
-                                    </>
-                                );
-                            })()
                         ) : (
                         <>
                         {(() => {
@@ -329,12 +252,87 @@ export default function CartDrawer() {
                                     <RazorpayMagicCheckoutWidget
                                         onBuyNow={() => {
                                             setIsCartOpen(false);
-                                            openMagicCheckout();
+                                            openMagicCheckout({ isCod: false });
                                         }}
                                         buttonText={`Pay Online (₹${onlineTotal.toFixed(2)})`}
                                         loading={isMagicCheckoutLoading}
                                         showProtectionBar={false}
                                     />
+                                </>
+                            );
+                        })()}
+
+                        {/* Full 100% COD Breakdown & Action (Full COD Mode) */}
+                        {storeSettings.codMode === 'full' && (() => {
+                            const isFreeShipping = !storeSettings.enableFlatRateShipping || cartTotal >= storeSettings.freeShippingThreshold;
+                            const shippingFee = isFreeShipping ? 0 : storeSettings.shippingRate;
+                            const codExtra = storeSettings.codPrice || 0;
+                            const totalCodAmount = cartTotal + shippingFee + codExtra;
+
+                            return (
+                                <>
+                                    <div style={{
+                                        margin: '0.65rem 0 0.35rem 0',
+                                        padding: '0.55rem 0.75rem',
+                                        backgroundColor: '#fffbeb',
+                                        border: '1px dashed #f59e0b',
+                                        borderRadius: '8px',
+                                        fontSize: '0.78rem',
+                                        color: '#92400e',
+                                    }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '0.25rem' }}>
+                                            <span>📦 Cash on Delivery (100% COD)</span>
+                                            <span>Total: ₹{totalCodAmount.toFixed(2)}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.75rem', marginBottom: '0.15rem' }}>
+                                            <span>• Items Subtotal:</span>
+                                            <span>₹{cartTotal.toFixed(2)}</span>
+                                        </div>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.75rem', marginBottom: '0.15rem' }}>
+                                            <span>• Delivery Fee:</span>
+                                            <span style={{ color: isFreeShipping ? '#16a34a' : '#64748b', fontWeight: isFreeShipping ? 700 : 500 }}>
+                                                {isFreeShipping ? 'FREE (above ₹' + storeSettings.freeShippingThreshold + ')' : `₹${shippingFee.toFixed(2)}`}
+                                            </span>
+                                        </div>
+                                        {codExtra > 0 && (
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.75rem', marginBottom: '0.25rem' }}>
+                                                <span>• COD Extra Charge:</span>
+                                                <span>₹{codExtra.toFixed(2)}</span>
+                                            </div>
+                                        )}
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309', fontWeight: 700, paddingTop: '0.25rem', borderTop: '1px dashed #fcd34d' }}>
+                                            <span>• Payable on Delivery (100%):</span>
+                                            <span>₹{totalCodAmount.toFixed(2)}</span>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setIsCartOpen(false);
+                                            router.push('/checkout?method=cod');
+                                        }}
+                                        style={{
+                                            width: '100%',
+                                            marginTop: '0.25rem',
+                                            padding: '0.75rem 1rem',
+                                            backgroundColor: '#ffffff',
+                                            border: '2px solid #ef4444',
+                                            borderRadius: '8px',
+                                            color: '#ef4444',
+                                            fontWeight: 700,
+                                            fontSize: '0.88rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            gap: '0.5rem',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s ease',
+                                        }}
+                                    >
+                                        <Truck size={18} />
+                                        Cash on Delivery (100% COD — ₹{totalCodAmount.toFixed(2)})
+                                    </button>
                                 </>
                             );
                         })()}
