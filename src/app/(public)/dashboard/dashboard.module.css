@@ -4,7 +4,7 @@
     min-height: 100vh;
     background-color: #f7f7f6;
     /* bg-background-light */
-    color: #0f172a;
+    color: var(--ink);
     /* text-slate-900 */
     font-family: var(--font-main);
 }
@@ -84,7 +84,7 @@
     border-radius: 0.75rem;
     width: 3rem;
     height: 3rem;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow);
     /* shadow-sm */
     border: 2px solid var(--secondary);
     /* primary in config */
@@ -176,14 +176,14 @@
     width: 100%;
     cursor: pointer;
     font-weight: 700;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow);
 }
 
 .logoutLink:hover {
     background-color: #ef4444;
     border-color: #ef4444;
     transform: translateY(-1px);
-    box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.3);
+    box-shadow: var(--shadow);
 }
 
 .logoutLink span:last-child {
@@ -249,7 +249,7 @@
 }
 
 .header p {
-    color: #64748b;
+    color: var(--text-secondary);
     margin: 0.25rem 0 0 0;
 }
 
@@ -265,7 +265,7 @@
     align-items: center;
     gap: 0.5rem;
     transition: all 0.2s;
-    box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.2);
+    box-shadow: var(--shadow);
 }
 
 .shopBtn:hover {
@@ -312,8 +312,8 @@
     background-color: white;
     border-radius: 0.75rem;
     overflow: hidden;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    border: 1px solid #f1f5f9;
+    box-shadow: var(--shadow);
+    border: var(--border-thin);
     display: flex;
     flex-direction: column;
     margin-bottom: 3rem;
@@ -328,7 +328,7 @@
 .orderPreviewImage {
     width: 100%;
     height: 12rem;
-    background-color: #f1f5f9;
+    background-color: var(--cream);
     background-position: center;
     background-size: cover;
 }
@@ -380,7 +380,7 @@
 }
 
 .orderHeaderRow p {
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 0.875rem;
     margin: 0.25rem 0 0 0;
 }
@@ -411,7 +411,7 @@
     left: 0;
     width: 100%;
     height: 2px;
-    background-color: #f1f5f9;
+    background-color: var(--cream);
 }
 
 .timelineGrid {
@@ -445,8 +445,8 @@
 }
 
 .stepIconPending {
-    background-color: #f1f5f9;
-    color: #94a3b8;
+    background-color: var(--cream);
+    color: var(--text-secondary);
 }
 
 .stepName {
@@ -456,12 +456,12 @@
 }
 
 .stepNamePending {
-    color: #94a3b8;
+    color: var(--text-secondary);
 }
 
 .stepTime {
     font-size: 0.625rem;
-    color: #94a3b8;
+    color: var(--text-secondary);
 }
 
 /* Two Column Layout */
@@ -482,8 +482,8 @@
     background-color: white;
     border-radius: 0.75rem;
     padding: 1rem;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    border: 1px solid #f1f5f9;
+    box-shadow: var(--shadow);
+    border: var(--border-thin);
 }
 
 .wishlistItemList {
@@ -502,7 +502,7 @@
     width: 4rem;
     height: 4rem;
     border-radius: 0.5rem;
-    background-color: #f8fafc;
+    background-color: var(--cream);
     background-position: center;
     background-size: cover;
     flex-shrink: 0;
@@ -534,7 +534,7 @@
 
 .wishlistInfo p {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-secondary);
     margin: 0;
 }
 
@@ -553,7 +553,7 @@
     padding: 0.75rem 0;
     border: 2px dashed #e2e8f0;
     border-radius: 0.75rem;
-    color: #94a3b8;
+    color: var(--text-secondary);
     font-size: 0.875rem;
     font-weight: 500;
     background: none;
@@ -577,7 +577,7 @@
     background-color: white;
     border-radius: 0.75rem;
     padding: 1.25rem;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow);
     border: 2px solid var(--secondary);
     position: relative;
 }
@@ -621,7 +621,7 @@
 
 .addressInfo p {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-secondary);
     margin: 0.25rem 0 0 0;
     line-height: 1.625;
 }
@@ -767,7 +767,7 @@
     font-weight: 700;
     font-size: 0.875rem;
     transition: all 0.2s;
-    box-shadow: 0 10px 15px -3px rgba(127, 29, 29, 0.2);
+    box-shadow: var(--shadow);
 }
 
 .updateProfileBtn:hover {
@@ -782,7 +782,7 @@
 }
 
 .footerMeta p {
-    color: #94a3b8;
+    color: var(--text-secondary);
     font-size: 0.875rem;
     margin: 0;
 }
@@ -795,7 +795,7 @@
 }
 
 .footerLinks a {
-    color: #94a3b8;
+    color: var(--text-secondary);
     font-size: 0.75rem;
     transition: color 0.2s;
 }
@@ -816,18 +816,18 @@
     gap: 0.5rem;
     padding: 0.625rem 1.25rem;
     background-color: white;
-    color: #334155;
-    border: 1px solid #e2e8f0;
+    color: var(--ink);
+    border: var(--border-thin);
     border-radius: 9999px;
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow);
 }
 
 .dropdownBtn:hover {
-    background-color: #f8fafc;
+    background-color: var(--cream);
     border-color: #cbd5e1;
 }
 
@@ -838,9 +838,9 @@
     margin-top: 0.5rem;
     width: 12rem;
     background-color: white;
-    border: 1px solid #e2e8f0;
+    border: var(--border-thin);
     border-radius: 0.75rem;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow);
     z-index: 50;
     overflow: hidden;
     display: flex;
@@ -867,7 +867,7 @@
     border: none;
     font-size: 0.875rem;
     font-weight: 500;
-    color: #475569;
+    color: var(--text-secondary);
     cursor: pointer;
     transition: background-color 0.2s;
     display: flex;
@@ -876,7 +876,7 @@
 }
 
 .dropdownItem:hover {
-    background-color: #f1f5f9;
+    background-color: var(--cream);
     color: var(--secondary);
 }
 
@@ -910,7 +910,7 @@
     border-radius: 1.5rem;
     width: 90%;
     max-width: 500px;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--shadow);
     animation: slideUpModal 0.3s ease-out;
 }
 
@@ -952,12 +952,12 @@
 .modalHeader h2 {
     font-size: 1.75rem;
     font-weight: 800;
-    color: #1e293b;
+    color: var(--ink);
     margin-bottom: 0.5rem;
 }
 
 .modalHeader p {
-    color: #64748b;
+    color: var(--text-secondary);
     font-size: 1rem;
 }
 
@@ -974,10 +974,10 @@
     justify-content: center;
     gap: 0.75rem;
     padding: 1.25rem;
-    border: 2px solid #e2e8f0;
+    border: var(--border-thin);
     border-radius: 1rem;
     background: white;
-    color: #334155;
+    color: var(--ink);
     font-weight: 700;
     font-size: 1rem;
     cursor: pointer;
@@ -989,7 +989,7 @@
     background-color: #fef2f2;
     color: var(--secondary);
     transform: translateY(-2px);
-    box-shadow: 0 10px 15px -3px rgba(127, 29, 29, 0.1);
+    box-shadow: var(--shadow);
 }
 
 .modalCloseBtn {
@@ -997,7 +997,7 @@
     padding: 1rem;
     border: none;
     background: none;
-    color: #64748b;
+    color: var(--text-secondary);
     font-weight: 600;
     cursor: pointer;
     font-size: 0.875rem;
@@ -1005,7 +1005,7 @@
 }
 
 .modalCloseBtn:hover {
-    color: #1e293b;
+    color: var(--ink);
 }
 
 .modalActionIcon {
@@ -1038,8 +1038,8 @@
     display: flex;
     align-items: center;
     gap: 1.25rem;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    border: 1px solid #f1f5f9;
+    box-shadow: var(--shadow);
+    border: var(--border-thin);
     transition: transform 0.2s ease;
 }
 
@@ -1061,7 +1061,7 @@
     margin: 0;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.025em;
 }
@@ -1070,6 +1070,6 @@
     margin: 0;
     font-size: 1.5rem;
     font-weight: 800;
-    color: #1e293b;
+    color: var(--ink);
     letter-spacing: -0.025em;
 }

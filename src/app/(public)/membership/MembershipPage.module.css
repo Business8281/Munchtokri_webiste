@@ -153,17 +153,17 @@
 .benefitCard {
     padding: 30px;
     background: #ffffff;
-    border: 1px solid #f1f5f9;
+    border: var(--border-thin);
     border-radius: 24px;
     transition: all 0.3s ease;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow);
     display: flex;
     flex-direction: column;
 }
 
 .benefitCard:hover {
     transform: translateY(-5px);
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow);
     border-color: var(--primary);
 }
 
@@ -193,7 +193,7 @@
 /* Comparison Section */
 .comparison {
     padding: 100px 0;
-    background: #f8fafc;
+    background: var(--cream);
 }
 
 .tableWrapper {
@@ -202,8 +202,8 @@
     background: #ffffff;
     border-radius: 32px;
     overflow: hidden;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-    border: 1px solid #e2e8f0;
+    box-shadow: var(--shadow);
+    border: var(--border-thin);
 }
 
 .compareTable {
@@ -226,7 +226,7 @@
     padding: 24px 20px;
     text-align: center;
     vertical-align: middle;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px dashed var(--line);
     color: var(--text-secondary);
     width: 30%;
 }
@@ -273,7 +273,7 @@
 }
 
 .faqItem {
-    background: #f8fafc;
+    background: var(--cream);
     border-radius: 20px;
     padding: 30px;
 }

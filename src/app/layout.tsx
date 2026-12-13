@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Outfit, Playfair_Display } from "next/font/google";
+import { Inter, Outfit, Playfair_Display, Baloo_2 } from "next/font/google";
 import Providers from "@/components/providers/Providers";
 import "./globals.css";
 
@@ -13,6 +13,13 @@ const outfit = Outfit({
     subsets: ["latin"],
     display: "swap",
     variable: "--font-outfit",
+});
+
+const baloo = Baloo_2({
+    subsets: ["latin"],
+    display: "swap",
+    weight: ["500", "600", "700", "800"],
+    variable: "--font-funky-display",
 });
 
 const playfair = Playfair_Display({
@@ -81,7 +88,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }>) {
     return (
-        <html lang="en" data-scroll-behavior="smooth">
+        <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
             <head>
                 {/* Meta Pixel Code (Only New Pixel: 1739636207115257) */}
                 <script dangerouslySetInnerHTML={{
@@ -121,7 +128,7 @@ gtag('config', '${GA_MEASUREMENT_ID}');
                 }} />
                 {/* End Google Analytics */}
             </head>
-            <body className={`${inter.variable} ${outfit.variable} ${playfair.variable}`}>
+            <body className={`${inter.variable} ${outfit.variable} ${playfair.variable} ${baloo.variable}`}>
                 <Providers>
                     {children}
                 </Providers>

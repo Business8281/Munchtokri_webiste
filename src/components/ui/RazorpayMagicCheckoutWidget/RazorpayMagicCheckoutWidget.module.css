@@ -11,10 +11,10 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.65rem 1rem;
-    border: 2px solid #2563eb;
-    border-radius: 12px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
     background: #ffffff;
-    box-shadow: 0 1px 4px rgba(37, 99, 235, 0.08);
+    box-shadow: var(--shadow-sm);
     gap: 1rem;
 }
 
@@ -134,33 +134,35 @@
 
 .buyNowButton {
     width: 100%;
-    background-color: #000000;
+    background-color: var(--ink, #3b1e0f);
     color: #ffffff;
-    border: none;
-    border-radius: 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
     padding: 0.95rem 1.5rem;
+    font-family: var(--font-display);
     font-size: 1.15rem;
-    font-weight: 700;
+    font-weight: 800;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    transition: background-color 0.2s ease, transform 0.1s ease;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    box-shadow: 5px 5px 0 var(--secondary, #e31e24);
 }
 
 .buyNowButton:hover:not(:disabled) {
-    background-color: #1a1a1a;
     transform: translateY(-1px);
+    box-shadow: 7px 7px 0 var(--secondary, #e31e24);
 }
 
 .buyNowButton:active:not(:disabled) {
-    transform: translateY(0);
+    transform: translateY(-1px);
+    box-shadow: 1px 1px 0 var(--secondary, #e31e24);
 }
 
 .buyNowButton:disabled {
-    background-color: #94a3b8;
+    background-color: #9a9a9a;
     cursor: not-allowed;
     box-shadow: none;
 }
@@ -180,8 +182,8 @@
 
 .securedText {
     font-size: 0.82rem;
-    color: #475569;
-    font-weight: 500;
+    color: var(--ink, #3b1e0f);
+    font-weight: 700;
 }
 
 .razorpayLogo {
@@ -221,5 +223,82 @@
     .buyNowButton {
         font-size: 1.05rem;
         padding: 0.85rem 1.25rem;
+    }
+}
+
+/* ===== Brand colours ===== */
+.buyNowButton {
+    background-color: var(--primary, #008080);
+    box-shadow: 0 10px 24px -10px rgba(0, 128, 128, 0.6);
+}
+
+.buyNowButton:hover:not(:disabled) {
+    background-color: var(--primary-hover, #006a6a);
+    box-shadow: 0 14px 28px -10px rgba(0, 128, 128, 0.7);
+}
+
+.buyNowButton:active:not(:disabled) {
+    box-shadow: 0 4px 10px -6px rgba(0, 128, 128, 0.6);
+}
+
+/* ===== Funky brand offsets ===== */
+.buyNowButton {
+    box-shadow: 4px 4px 0 #f4b41a;
+}
+
+.buyNowButton:hover:not(:disabled) {
+    transform: translate(-2px, -2px) rotate(-1deg);
+    box-shadow: 6px 6px 0 #f4b41a;
+}
+
+.buyNowButton:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #f4b41a;
+}
+
+/* ===== Protection bar: never wider than its container ===== */
+.container {
+    container-type: inline-size;
+    min-width: 0;
+}
+
+.protectionBar {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+}
+
+.featuresList {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* Narrow column (e.g. product page buy box): stack brand above the 3 features */
+@container (max-width: 600px) {
+    .protectionBar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.7rem;
+        padding: 0.75rem 0.9rem;
+    }
+
+    .featuresList {
+        width: 100%;
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .featureItem {
+        gap: 0.35rem;
+        min-width: 0;
+    }
+
+    .featureText strong {
+        font-size: 0.74rem;
+    }
+
+    .featureText span {
+        font-size: 0.68rem;
     }
 }

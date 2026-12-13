@@ -1,8 +1,8 @@
 .shopContainer {
-    padding-top: 2rem;
+    padding-top: 3.5rem;
     padding-bottom: 4rem;
     min-height: 100vh;
-    background-color: var(--white);
+    background: var(--dots), var(--cream);
 }
 
 .content {
@@ -16,10 +16,14 @@
     width: 280px;
     flex-shrink: 0;
     position: sticky;
-    top: 100px;
-    height: calc(100vh - 120px);
+    top: 140px;
+    max-height: calc(100vh - 160px);
     overflow-y: auto;
-    padding-right: 1rem;
+    padding: 1.4rem 1.25rem 0.5rem;
+    background: #fff;
+    border: var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
 }
 
 /* Hide scrollbar for sidebar but keep functionality */
@@ -30,22 +34,40 @@
 .filterSection {
     margin-bottom: 2rem;
     padding-bottom: 1.5rem;
-    border-bottom: 1px solid var(--gray-medium);
+    border-bottom: 1px dashed var(--line);
+}
+
+.filterSection:last-child {
+    border-bottom: none;
+    margin-bottom: 0.5rem;
 }
 
 .filterSection h3 {
-    font-size: 1.1rem;
-    color: var(--primary);
-    margin-bottom: 1rem;
+    display: inline-block;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink);
+    background: var(--pop-yellow);
+    border: var(--border-thin);
+    border-radius: var(--radius-pill);
+    padding: 0.25rem 0.85rem;
+    box-shadow: var(--shadow-sm);
+    transform: rotate(0deg);
+    margin-bottom: 1.1rem;
+}
+
+.filterSection:nth-child(2) h3 {
+    background: var(--pop-pink);
 }
 
 .categoryList {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    max-height: 250px;
+    max-height: 300px;
     overflow-y: auto;
-    padding-right: 0.5rem;
+    padding: 0.2rem 0.6rem 0.4rem 0.1rem;
 }
 
 .categoryList::-webkit-scrollbar {
@@ -63,23 +85,28 @@
 }
 
 .categoryList li {
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
+    padding: 0.5rem 0.95rem;
+    border: 2px solid transparent;
+    border-radius: var(--radius-pill);
     cursor: pointer;
-    transition: all 0.2s ease;
-    font-size: 0.9rem;
-    color: var(--text-secondary);
+    transition: transform 0.12s ease, background 0.12s ease;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--ink);
 }
 
 .categoryList li:hover {
-    background-color: var(--gray-light);
-    color: var(--primary);
+    background-color: var(--cream);
+    border-color: var(--ink);
+    transform: translateX(3px);
 }
 
 .categoryList li.active {
     background-color: var(--primary);
+    border-color: var(--ink);
+    box-shadow: var(--shadow-sm);
     color: white;
-    font-weight: 600;
+    font-weight: 800;
 }
 
 .rangeWrapper {
@@ -94,8 +121,9 @@
 .rangeLabels {
     display: flex;
     justify-content: space-between;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ink);
     margin-top: 0.5rem;
 }
 
@@ -126,9 +154,25 @@
 }
 
 .gridHeader h1 {
-    font-size: 2.52rem;
-    color: var(--primary);
-    font-weight: 700;
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+    line-height: 1;
+    color: var(--ink);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    position: relative;
+    z-index: 0;
+}
+
+.gridHeader h1::after {
+    content: '';
+    display: block;
+    width: 70%;
+    height: 12px;
+    margin-top: -14px;
+    background: var(--pop-yellow);
+    border-radius: 6px;
+    position: relative;
+    z-index: -1;
 }
 
 .gridControls {
@@ -146,19 +190,13 @@
 }
 
 .searchInput {
-    padding: 0.5rem 1rem;
-    border-radius: 50px;
-    border: 1px solid var(--gray-medium);
-    font-size: 0.85rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: var(--radius-pill) !important;
+    font-size: 0.9rem;
+    font-weight: 600;
     outline: none;
     background-color: white;
-    width: 190px;
-    transition: all 0.2s ease;
-}
-
-.searchInput:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(0, 128, 128, 0.1);
+    width: 210px;
 }
 
 .filterSubRow {
@@ -168,11 +206,12 @@
 }
 
 .resultsCount {
-    font-weight: 600;
-    color: var(--text-secondary);
-    background: var(--gray-light);
-    padding: 0.25rem 0.75rem;
-    border-radius: 50px;
+    font-weight: 800;
+    color: var(--ink);
+    background: var(--pop-mint);
+    border: var(--border-thin);
+    padding: 0.35rem 0.85rem;
+    border-radius: var(--radius-pill);
     white-space: nowrap;
 }
 
@@ -181,37 +220,31 @@
 }
 
 .headerSortSelect {
-    padding: 0.5rem 2rem 0.5rem 1rem;
-    border-radius: 50px;
-    border: 1px solid var(--gray-medium);
+    padding: 0.6rem 2.2rem 0.6rem 1.1rem;
+    border-radius: var(--radius-pill) !important;
     background-color: white;
-    font-size: 0.85rem;
-    color: var(--text-primary);
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
     cursor: pointer;
     transition: all 0.2s ease;
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;
     min-width: 170px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23008080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
 }
 
 .headerSortSelect:hover {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(0, 128, 128, 0.1);
-}
-
-.headerSortSelect:focus {
-    outline: none;
-    border-color: var(--primary);
+    background-color: var(--pop-yellow);
 }
 
 .productGrid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2rem;
+    gap: 2.25rem 2rem;
     margin-bottom: 3rem;
     width: 100%;
 }
@@ -292,7 +325,7 @@
 
 @media (max-width: 480px) {
     .shopContainer {
-        padding-top: 1rem;
+        padding-top: 3rem;
         padding-bottom: 2.5rem;
     }
 
@@ -301,7 +334,7 @@
     }
 
     .gridHeader h1 {
-        font-size: 1.65rem;
+        font-size: 2.3rem;
     }
 
     .productGrid {
@@ -310,4 +343,14 @@
         margin-bottom: 1.5rem;
         width: 100%;
     }
+}
+/* ===== Funky brand layer ===== */
+.gridHeader h1 {
+    color: var(--teal-ink);
+}
+
+.gridHeader h1::after {
+    background: #f4b41a;
+    opacity: 0.6;
+    transform: rotate(-1.5deg);
 }

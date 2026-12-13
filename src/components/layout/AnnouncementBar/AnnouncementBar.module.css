@@ -1,13 +1,15 @@
 .announcementBar {
     background-color: var(--primary);
-    padding: 8px 0;
+    padding: 9px 0;
     overflow: hidden;
     position: relative;
     z-index: 1100;
     font-size: 0.95rem;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    border-bottom: 1px solid var(--gray-medium);
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-bottom: var(--border);
     width: 100%;
     max-width: 100vw;
     box-sizing: border-box;
@@ -42,7 +44,19 @@
     }
 }
 
-.color0 { color: white; }
-.color1 { color: var(--accent); }
-.color2 { color: var(--secondary); }
-.color3 { color: var(--gray-light); }
+.marqueeContent > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 2rem;
+    white-space: nowrap;
+}
+
+.marqueeContent > span::after {
+    content: '✺';
+    color: #f4b41a;
+}
+
+.color0 { color: #fff; }
+.color1 { color: #ffd34d; }
+.color2 { color: #fff; }
+.color3 { color: #ffd34d; }

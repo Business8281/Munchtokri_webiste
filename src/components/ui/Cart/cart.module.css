@@ -7,7 +7,7 @@
     width: 100%;
     height: 100vh;
     height: 100dvh;
-    background-color: rgba(0, 0, 0, 0.55);
+    background-color: rgba(59, 30, 15, 0.5);
     z-index: 9999;
     display: flex;
     justify-content: flex-end;
@@ -21,8 +21,9 @@
     height: 100dvh;
     max-height: 100dvh;
     margin-left: auto;
-    background-color: var(--white);
-    box-shadow: -4px 0 25px rgba(0, 0, 0, 0.15);
+    background-color: var(--cream);
+    border-left: var(--border);
+    box-shadow: -8px 0 0 rgba(59, 30, 15, 0.9);
     display: flex;
     flex-direction: column;
     animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -45,27 +46,31 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid var(--border-color);
-    background: #ffffff;
+    padding: 1.1rem 1.5rem;
+    border-bottom: var(--border);
+    background: var(--pop-yellow);
     flex-shrink: 0;
     z-index: 10;
 }
 
 .header h2 {
     margin: 0;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--text-dark, #0f172a);
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--ink);
 }
 
 .closeBtn {
-    background: none;
-    border: none;
+    background: #fff;
+    border: var(--border-thin);
+    box-shadow: var(--shadow-sm);
     cursor: pointer;
-    color: var(--text-muted);
-    transition: color 0.2s, transform 0.2s;
-    padding: 0.5rem;
+    color: var(--ink);
+    transition: transform 0.15s;
+    width: 42px;
+    height: 42px;
+    padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -73,8 +78,9 @@
 }
 
 .closeBtn:hover {
-    color: var(--danger, #dc2626);
-    background: #fee2e2;
+    color: #fff;
+    background: var(--secondary);
+    transform: rotate(0deg);
 }
 
 /* Scrollable container that allows full scrolling up & down on all mobile screens */
@@ -90,7 +96,7 @@
     min-height: 0;
     /* Custom thin scrollbar */
     scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
+    scrollbar-color: var(--primary) transparent;
 }
 
 .drawerBody::-webkit-scrollbar {
@@ -98,7 +104,7 @@
 }
 
 .drawerBody::-webkit-scrollbar-thumb {
-    background-color: #cbd5e1;
+    background-color: var(--primary);
     border-radius: 9999px;
 }
 
@@ -115,34 +121,47 @@
     height: 100%;
     min-height: 250px;
     text-align: center;
-    color: var(--text-muted);
+    font-weight: 700;
+    color: var(--ink);
 }
 
 .emptyIcon {
-    opacity: 0.3;
-    margin-bottom: 1rem;
+    width: 96px !important;
+    height: 96px !important;
+    padding: 22px;
+    margin-bottom: 1.25rem;
+    background: var(--pop-pink);
+    border: var(--border);
+    border-radius: 50%;
+    box-shadow: var(--shadow);
+    animation: none;
 }
 
 .itemList {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 1rem;
 }
 
 .cartItem {
     display: flex;
-    gap: 1rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--border-color);
+    gap: 0.9rem;
+    padding: 0.8rem;
+    background: #fff;
+    border: var(--border-thin);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
 }
 
 .itemImage {
+    position: relative;
     width: 76px;
     height: 76px;
-    border-radius: 8px;
+    border-radius: 12px;
     overflow: hidden;
     flex-shrink: 0;
-    border: 1px solid var(--border-color);
+    border: var(--border-thin);
+    background: var(--teal-soft);
 }
 
 .itemInfo {
@@ -161,28 +180,45 @@
 
 .itemRef h4 {
     margin: 0 0 0.25rem 0;
-    font-size: 0.95rem;
-    font-weight: 600;
-    line-height: 1.25;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.2;
 }
 
 .removeBtn {
-    background: none;
-    border: none;
-    color: var(--text-muted);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
     cursor: pointer;
-    padding: 0.2rem;
-    transition: color 0.2s;
+    padding: 0;
+    transition: background 0.15s, color 0.15s;
 }
 
 .removeBtn:hover {
-    color: var(--danger, #dc2626);
+    background: var(--secondary);
+    color: #fff;
 }
 
 .category {
+    display: inline-block;
+    width: fit-content;
     margin: 0 0 0.4rem 0;
-    font-size: 0.78rem;
-    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    background: var(--pop-mint);
+    border: 1.5px solid var(--ink);
+    border-radius: var(--radius-pill);
+    padding: 0.05rem 0.5rem;
 }
 
 .itemActions {
@@ -196,17 +232,18 @@
 .qtyControls {
     display: flex;
     align-items: center;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border: var(--border-thin);
+    border-radius: var(--radius-pill);
     overflow: hidden;
     background: #ffffff;
 }
 
 .qtyControls button {
-    background: #f1f5f9;
+    background: var(--pop-yellow);
     border: none;
-    width: 28px;
-    height: 28px;
+    color: var(--ink);
+    width: 30px;
+    height: 30px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -215,7 +252,7 @@
 }
 
 .qtyControls button:hover:not(:disabled) {
-    background: #e2e8f0;
+    background: var(--pop-pink);
 }
 
 .qtyControls button:disabled {
@@ -227,37 +264,39 @@
     min-width: 32px;
     padding: 0 4px;
     text-align: center;
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: 0.88rem;
+    font-weight: 800;
 }
 
 .itemPrice {
-    font-weight: 700;
-    color: var(--text-dark, #0f172a);
-    font-size: 0.95rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--primary);
+    font-size: 1.05rem;
 }
 
 .footer {
     flex-shrink: 0;
     padding: 1.25rem 1.5rem calc(2.5rem + env(safe-area-inset-bottom, 20px));
-    border-top: 1px solid var(--border-color);
-    background-color: #f8fafc;
+    border-top: var(--border);
+    background-color: #fff;
     box-sizing: border-box;
 }
 
 .totals {
     display: flex;
     justify-content: space-between;
-    font-size: 1.15rem;
-    font-weight: 700;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
     margin-bottom: 0.25rem;
-    color: var(--text-dark, #0f172a);
+    color: var(--ink);
 }
 
 .taxesInfo {
     margin: 0 0 0.75rem 0;
     font-size: 0.78rem;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     text-align: center;
     line-height: 1.4;
 }
@@ -284,4 +323,7 @@
     .footer {
         padding: 1rem 1.25rem calc(3.5rem + env(safe-area-inset-bottom, 24px));
     }
+}
+.cartOffers {
+    margin-top: 1rem;
 }

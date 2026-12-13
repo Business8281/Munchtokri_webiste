@@ -52,7 +52,7 @@ export default function MembershipCard({ planId }: { planId?: string }) {
 
     if (loading) {
       return (
-        <div className="w-full max-w-sm h-[500px] bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-100 dark:border-zinc-800 flex flex-col items-center justify-center">
+        <div className="w-full max-w-sm h-[500px] bg-white rounded-3xl border border-[#e9e3d8] shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)] flex flex-col items-center justify-center">
           <Loader2 className="animate-spin text-[var(--primary)]" size={32} />
           <p className="mt-4 text-zinc-500 font-medium">Loading membership info...</p>
         </div>
@@ -64,37 +64,45 @@ export default function MembershipCard({ planId }: { planId?: string }) {
     return (
         <div className="relative group max-w-sm w-full mx-auto">
             {/* Background Decorative element */}
-            <div className="absolute -inset-1 bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] rounded-3xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
             
-            <div className="relative bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-2xl flex flex-col p-8 h-full min-h-[500px]">
+            
+            <div className="relative bg-white border border-[#e9e3d8] rounded-3xl overflow-hidden flex flex-col p-8 h-full min-h-[500px] shadow-[0_24px_60px_-24px_rgba(29,35,33,0.28)]">
                 {/* Header */}
-                <div className="flex justify-between items-start mb-6">
-                    <div>
-                        <h3 className="text-2xl font-black text-zinc-900 dark:text-zinc-50 font-outfit">{plan.name}</h3>
-                        <p className="text-[var(--primary)] font-bold tracking-widest text-xs uppercase mt-1">Membership</p>
+                <div className="flex justify-between items-center gap-3 mb-6">
+                    <div className="min-w-0">
+                        {plan.price > 0 && (
+                            <div className="inline-flex items-center gap-1 mb-3 -rotate-2 bg-[var(--secondary)] text-white text-[11px] font-bold px-3 py-1.5 rounded-full border-2 border-[#0b3b3b] shadow-[3px_3px_0_#f4b41a] whitespace-nowrap">
+                                <Zap size={10} fill="currentColor" />
+                                <span>BEST VALUE</span>
+                            </div>
+                        )}
+                        <h3 className="text-3xl font-bold text-[#1d2321] tracking-tight">{plan.name}</h3>
+                        <p className="inline-block mt-2 px-2 py-0.5 bg-[#e2f2ee] border border-[#e9e3d8] rounded-full text-[#1d2321] font-bold tracking-widest text-[10px] uppercase">Membership</p>
                     </div>
-                    <div className="h-12 w-12 rounded-2xl flex items-center justify-center">
-                        <Star className="text-[var(--primary)] fill-[var(--primary)]" size={24} />
+                    <div className="flex-shrink-0">
+                        <div className="h-12 w-12 rounded-full bg-[#fbf1dc] border border-[#e9e3d8] shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)] flex items-center justify-center">
+                            <Star className="text-[#1d2321] fill-[#1d2321]" size={22} />
+                        </div>
                     </div>
                 </div>
 
                 {/* Price */}
-                <div className="mb-8">
+                <div className="mb-8 p-4 bg-[#eef7f6] border border-[#d6e9e7] rounded-2xl">
                     <div className="flex items-baseline">
-                        <span className="text-5xl font-black text-zinc-900 dark:text-zinc-50">₹{plan.price}</span>
-                        <span className="text-zinc-500 dark:text-zinc-400 ml-2 font-medium">{plan.priceLabel}</span>
+                        <span className="text-5xl font-bold text-[var(--primary)] tracking-tight">₹{plan.price}</span>
+                        <span className="text-[#1d2321] ml-2 font-bold">{plan.priceLabel}</span>
                     </div>
-                    <p className="text-zinc-500 dark:text-zinc-400 text-sm mt-2 font-medium italic">{plan.tagline}</p>
+                    <p className="text-zinc-700 text-sm mt-2 font-semibold">{plan.tagline}</p>
                 </div>
 
                 {/* Benefits List */}
                 <div className="space-y-4 mb-10 flex-grow">
                     {plan.benefits.map((benefit, index) => (
                         <div key={index} className="flex items-center gap-3">
-                            <div className="h-6 w-6 bg-[var(--primary)] rounded-full flex items-center justify-center flex-shrink-0 animate-pulse-slow">
-                                <Check className="text-white" size={12} />
+                            <div className="h-6 w-6 bg-[#fbf1dc] border border-[#e9e3d8] rounded-full flex items-center justify-center flex-shrink-0">
+                                <Check className="text-[#1d2321]" size={12} strokeWidth={4} />
                             </div>
-                            <span className="text-zinc-700 dark:text-zinc-300 font-medium"> {benefit} </span>
+                            <span className="text-[#1d2321] font-semibold"> {benefit} </span>
                         </div>
                     ))}
                 </div>
@@ -104,24 +112,15 @@ export default function MembershipCard({ planId }: { planId?: string }) {
                     <JoinButton 
                         planId={plan.id}
                         paymentLink={plan.razorpayPaymentLink}
-                        className="w-full py-4 text-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-[var(--primary)]/20" 
+                        className="w-full py-4 text-lg bg-[var(--secondary)] text-white font-bold rounded-full border border-[#e9e3d8] shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)] hover:-translate-y-0.5 hover:shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)] active:translate-x-1 active:translate-y-1 active:shadow-none transition-all" 
                     />
                     
-                    <div className="flex items-center justify-center gap-2 text-xs text-zinc-400 dark:text-zinc-500 font-medium font-outfit uppercase tracking-tighter">
-                        <Shield size={12} className="text-zinc-400" />
+                    <div className="flex items-center justify-center gap-2 text-xs text-zinc-600 font-bold uppercase tracking-wide">
+                        <Shield size={12} />
                         <span>Secure Payment by Razorpay</span>
                     </div>
                 </div>
 
-                {/* Floating Badge */}
-                {plan.price > 0 && (
-                  <div className="absolute top-0 right-0 p-4 -mr-2 -mt-2">
-                      <div className="bg-[var(--accent)]/10 text-[var(--accent)] text-[10px] font-black px-2 py-1 rounded-full border border-[var(--accent)]/20 shadow-sm rotate-12 flex items-center gap-1">
-                          <Zap size={10} fill="currentColor" />
-                          <span>BEST VALUE</span>
-                      </div>
-                  </div>
-                )}
             </div>
             
         </div>

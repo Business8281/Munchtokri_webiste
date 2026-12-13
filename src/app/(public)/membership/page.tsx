@@ -131,12 +131,12 @@ export default function MembershipPage() {
 
     if (!loading && !user) {
         return (
-            <div className="min-h-[70vh] flex flex-col items-center justify-center p-8 text-center bg-zinc-50 dark:bg-zinc-950">
-                <div className="w-20 h-20 bg-orange-100 dark:bg-orange-950/20 rounded-3xl flex items-center justify-center text-orange-600 mb-6">
+            <div className="min-h-[70vh] flex flex-col items-center justify-center p-8 text-center">
+                <div className="w-24 h-24 bg-[#fde6df] border border-[#e9e3d8] shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)] rounded-full flex items-center justify-center text-[#1d2321] mb-6">
                     <Star size={40} fill="currentColor" />
                 </div>
-                <h2 className="text-3xl font-black text-zinc-900 dark:text-zinc-50 mb-2">Exclusive for Members</h2>
-                <p className="text-zinc-500 max-w-md mb-8">Login to your Munch Tokri account to view available membership plans and unlock premium savings.</p>
+                <h2 className="text-4xl font-bold text-[#1d2321] mb-2 tracking-tight">Exclusive for Members</h2>
+                <p className="text-zinc-700 font-medium max-w-md mb-8">Login to your Munch Tokri account to view available membership plans and unlock premium savings.</p>
                 <Link href={`/login?redirect=${encodeURIComponent('/membership')}`}>
                     <Button variant="primary" size="lg" className="px-12">Login to View Plans</Button>
                 </Link>
@@ -234,7 +234,7 @@ export default function MembershipPage() {
 
                         <div className={styles.heroCard}>
                             {loading ? (
-                              <div className="w-[350px] h-[450px] flex items-center justify-center bg-white/50 rounded-3xl">
+                              <div className="w-[350px] h-[450px] flex items-center justify-center bg-white border-[3px] border-dashed border-[#e9e3d8] rounded-3xl">
                                 <Loader2 className="animate-spin text-[var(--primary)]" size={40} />
                               </div>
                             ) : plans.length > 0 ? (
@@ -251,7 +251,7 @@ export default function MembershipPage() {
                     <div className={styles.sectionHeader}>
                         <span className={styles.sectionLabel}>Why Join Us?</span>
                         <h2 className={styles.sectionTitle}>Exclusive Member Benefits</h2>
-                        <p className="text-zinc-500 font-medium">Designed to give you the best traditional snack experience possible.</p>
+                        <p className="text-zinc-700 font-medium">Designed to give you the best traditional snack experience possible.</p>
                     </div>
 
                     <div className={styles.benefitGrid}>
