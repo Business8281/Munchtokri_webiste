@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
@@ -12,8 +13,9 @@ import StarRating from '@/components/ui/StarRating/StarRating';
 import ReviewForm from '@/components/ui/Review/ReviewForm';
 import ReviewList from '@/components/ui/Review/ReviewList';
 import { tracker } from '@/lib/analytics/tracker';
-import { ShoppingBag, Zap } from 'lucide-react';
+import { ShoppingBag, Zap, Truck, ShieldCheck, History, Minus, Plus, Check } from 'lucide-react';
 import RazorpayMagicCheckoutWidget from '@/components/ui/RazorpayMagicCheckoutWidget/RazorpayMagicCheckoutWidget';
+import OffersStrip from '@/components/ui/OffersStrip/OffersStrip';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
 import styles from './product.module.css';
 
@@ -155,6 +157,13 @@ export default function ProductDetailsClient({ productId }: { productId: string 
         });
     };
 
+    const hasDiscount = product.originalPrice !== undefined && product.originalPrice > product.price;
+    const discountPct = hasDiscount ? Math.round(((product.originalPrice! - product.price) / product.originalPrice!) * 100) : 0;
+    const inStock = product.inventoryStatus === 'In Stock';
+    const step = product.baseWeight || 50;
+    const packs = quantity / step;
+    const lineTotal = Math.round(((product.price / step) * quantity) * 100) / 100;
+
     const allImages = product.imageURLs && product.imageURLs.length > 0
         ? product.imageURLs
         : (product.imageURL ? [product.imageURL] : []);
@@ -163,14 +172,19 @@ export default function ProductDetailsClient({ productId }: { productId: string 
         <div className={styles.productPage}>
             <div className={`container ${styles.productContainer}`}>
                 {/* Breadcrumbs */}
-                <div className={styles.breadcrumbs}>
-                    <span>Home</span> / <span>Shop</span> / <span className={styles.activeBreadcrumb}>{product.category}</span>
-                </div>
+                <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
+                    <Link href="/">Home</Link>
+                    <span aria-hidden="true">/</span>
+                    <Link href="/shop">Shop</Link>
+                    <span aria-hidden="true">/</span>
+                    <span className={styles.activeBreadcrumb}>{product.name}</span>
+                </nav>
 
                 <div className={styles.contentGrid}>
                     {/* Image Gallery */}
                     <div className={styles.imageColumn}>
                         <div className={styles.mainImageWrapper}>
+                            {hasDiscount && <span className={styles.discountBadge}>{discountPct}% OFF</span>}
                             {selectedImage ? (
                                 <img
                                     src={selectedImage}
@@ -210,55 +224,71 @@ export default function ProductDetailsClient({ productId }: { productId: string 
 
                     {/* Product Details */}
                     <div className={styles.infoColumn}>
+                        {product.category && <span className={styles.categoryTag}>{product.category}</span>}
                         <h1 className={styles.title}>{product.name}</h1>
-                        <div className={styles.priceRow}>
+
+                        {totalReviews > 0 && (
+                            <a href="#reviews" className={styles.rating}>
+                                <StarRating rating={Math.round(averageRating)} />
+                                <span className={styles.ratingText}>{averageRating.toFixed(1)}</span>
+                                <span className={styles.ratingCount}>{totalReviews} review{totalReviews === 1 ? '' : 's'}</span>
+                            </a>
+                        )}
+
+                        <div className={styles.priceCard}>
                             <div className={styles.priceContainer}>
                                 <span className={styles.price}>₹{product.price.toFixed(2)}</span>
-                                {product.originalPrice !== undefined && product.originalPrice > product.price && (
-                                    <span className={styles.originalPrice}>₹{product.originalPrice.toFixed(2)}</span>
+                                {hasDiscount && (
+                                    <span className={styles.originalPrice}>₹{product.originalPrice!.toFixed(2)}</span>
                                 )}
                                 <span className={styles.weight}>/ {product.stockStr || '100g'}</span>
                             </div>
-                        {totalReviews > 0 && (
-                            <div className={styles.rating}>
-                                <span className={styles.singleStar}>★</span>
-                                <span className={styles.ratingText}>{averageRating.toFixed(1)}</span>
-                                <span>({totalReviews} Reviews)</span>
+                            <div className={styles.priceMeta}>
+                                {hasDiscount && (
+                                    <span className={styles.saveBadge}>
+                                        You save ₹{(product.originalPrice! - product.price).toFixed(0)}
+                                    </span>
+                                )}
+                                {product.inventoryStatus && (
+                                    <span className={inStock ? styles.inStock : styles.outOfStock}>
+                                        {inStock && <Check size={14} />} {product.inventoryStatus}
+                                    </span>
+                                )}
                             </div>
-                        )}
                         </div>
 
-                        <p className={styles.shortDescription}>{product.description}</p>
-
-                        {/* Inventory Status */}
-                        {product.inventoryStatus && (
-                            <div className={styles.stockStatus}>
-                                <span className={product.inventoryStatus === 'In Stock' ? styles.inStock : styles.outOfStock}>
-                                    {product.inventoryStatus}
-                                </span>
-                            </div>
-                        )}
+                        {product.description && <p className={styles.shortDescription}>{product.description}</p>}
 
                         {/* Add to Cart Actions */}
                         <div className={styles.actionsBox}>
-                            <div className={styles.quantitySelector}>
-                                <button
-                                    onClick={() => setQuantity(Math.max(product.baseWeight || 50, quantity - (product.baseWeight || 50)))}
-                                    className={styles.qtyBtn}
-                                    disabled={quantity <= (product.baseWeight || 50)}
-                                >
-                                    -
-                                </button>
-                                <span className={styles.qtyValue} style={{ minWidth: '60px' }}>
-                                    {quantity / (product.baseWeight || 50)} ({quantity}g)
-                                </span>
-                                <button
-                                    onClick={() => setQuantity(Math.min(5000, quantity + (product.baseWeight || 50)))} // Max 5kg at once
-                                    className={styles.qtyBtn}
-                                    disabled={product.inventoryStatus !== 'In Stock'}
-                                >
-                                    +
-                                </button>
+                            <div className={styles.qtyRow}>
+                                <div>
+                                    <span className={styles.qtyLabel}>Quantity</span>
+                                    <span className={styles.qtyHint}>{packs} × {product.stockStr || `${step}g`} · {quantity}g</span>
+                                </div>
+                                <div className={styles.quantitySelector}>
+                                    <button
+                                        onClick={() => setQuantity(Math.max(step, quantity - step))}
+                                        className={styles.qtyBtn}
+                                        disabled={quantity <= step}
+                                        aria-label="Decrease quantity"
+                                    >
+                                        <Minus size={16} />
+                                    </button>
+                                    <span className={styles.qtyValue}>{packs}</span>
+                                    <button
+                                        onClick={() => setQuantity(Math.min(5000, quantity + step))} // Max 5kg at once
+                                        className={styles.qtyBtn}
+                                        disabled={!inStock}
+                                        aria-label="Increase quantity"
+                                    >
+                                        <Plus size={16} />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className={styles.totalRow}>
+                                <span>Total</span>
+                                <strong>₹{lineTotal.toFixed(2)}</strong>
                             </div>
 
                             <Button
@@ -282,30 +312,38 @@ export default function ProductDetailsClient({ productId }: { productId: string 
                             />
                         </div>
 
+                        <OffersStrip className={styles.offers} />
+
+                        <ul className={styles.trustRow}>
+                            <li><Truck size={18} /><span>Free shipping over ₹450</span></li>
+                            <li><ShieldCheck size={18} /><span>Secure payments</span></li>
+                            <li><History size={18} /><span>Trusted since 1961</span></li>
+                        </ul>
+
                         {/* Full Overview */}
-                        {product.fullOverview && (
-                            <div className={styles.overviewSection}>
-                                <h3>Product Overview</h3>
-                                <p>{product.fullOverview}</p>
-                            </div>
-                        )}
+                        {(product.fullOverview || (product.features && product.features.some(f => f.trim() !== ''))) && (
+                        <div className={styles.overviewSection}>
+                        <h3>About this snack</h3>
+                        {product.fullOverview && <p>{product.fullOverview}</p>}
 
                         {/* Feature Highlights */}
                         {product.features && product.features.length > 0 && (
                             <div className={styles.featuresList}>
                                 {product.features.filter(f => f.trim() !== '').map((feature, index) => (
                                     <div key={index} className={styles.featureItem}>
-                                        <div className={styles.featureIcon}>✦</div>
+                                        <div className={styles.featureIcon}><Check size={14} /></div>
                                         <span>{feature}</span>
                                     </div>
                                 ))}
                             </div>
                         )}
+                        </div>
+                        )}
                     </div>
                 </div>
 
                 {/* Reviews Section */}
-                <div className={styles.reviewsSection}>
+                <div className={styles.reviewsSection} id="reviews">
                     <div className={styles.reviewsHeader}>
                         <div className={styles.reviewsTitleRow}>
                             <h2>Customer Reviews</h2>

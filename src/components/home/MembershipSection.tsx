@@ -98,32 +98,29 @@ export default function MembershipSection() {
 
     const getColorClass = (color: string) => {
         switch (color) {
-            case 'emerald': return 'bg-emerald-50 dark:bg-emerald-900/10 text-emerald-600';
-            case 'accent': return 'bg-[var(--accent)]/10 text-[var(--accent)]';
-            case 'secondary': return 'bg-[var(--secondary)]/10 text-[var(--secondary)]';
-            case 'amber': return 'bg-amber-50 dark:bg-amber-900/10 text-amber-600';
-            case 'sky': return 'bg-sky-50 dark:bg-sky-900/10 text-sky-600';
-            case 'rose': return 'bg-rose-50 dark:bg-rose-900/10 text-rose-600';
-            case 'indigo': return 'bg-indigo-50 dark:bg-indigo-900/10 text-indigo-600';
-            case 'pink': return 'bg-pink-50 dark:bg-pink-900/10 text-pink-600';
-            default: return 'bg-[var(--primary)]/10 text-[var(--primary)]';
+            case 'emerald': return 'bg-[#e2f2ee] text-[#1d2321]';
+            case 'accent': return 'bg-[#fbf1dc] text-[#1d2321]';
+            case 'secondary': return 'bg-[var(--secondary)] text-white';
+            case 'amber': return 'bg-[#fde8d6] text-[#1d2321]';
+            case 'sky': return 'bg-[#e3eff6] text-[#1d2321]';
+            case 'rose': return 'bg-[#fde6df] text-[#1d2321]';
+            case 'indigo': return 'bg-[#eee9f7] text-[#1d2321]';
+            case 'pink': return 'bg-[#fde6df] text-[#1d2321]';
+            default: return 'bg-[var(--primary)] text-white';
         }
     };
 
     return (
-        <section className="relative py-24 overflow-hidden bg-white dark:bg-zinc-950">
+        <section className="relative py-16 md:py-24 overflow-hidden bg-[#eef7f6]">
             {/* Background Decorative Elements */}
-            <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none opacity-10">
-                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-[var(--primary)] rounded-full blur-[120px]"></div>
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-[var(--accent)] rounded-full blur-[120px]"></div>
-            </div>
+            
 
             <div className="container relative z-10">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
                     {/* Left: Content */}
                     <div className="max-w-2xl animate-fade-in">
                         <div className="flex items-center gap-4 mb-8">
-                            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] text-xs font-black uppercase tracking-widest border border-[var(--primary)]/20">
+                            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white text-[#1d2321] text-xs font-bold uppercase tracking-widest border border-[#e9e3d8] shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)]">
                                 <Sparkles size={14} className="animate-pulse" />
                                 <span>{displayHero.label}</span>
                             </div>
@@ -140,14 +137,14 @@ export default function MembershipSection() {
                             )}
                         </div>
                         
-                        <h2 className="text-4xl md:text-7xl font-black text-zinc-900 dark:text-zinc-50 mb-8 font-outfit tracking-tight leading-[1.05]">
+                        <h2 className="text-4xl md:text-7xl font-bold text-[#1d2321] mb-8 tracking-tight leading-[0.95]">
                             {displayHero.title.split('\n').map((line: string, i: number) => (
                                 <React.Fragment key={i}>
                                     {i > 0 && <br />}
                                     {line.includes(' Privilege') ? (
                                         <>
                                             {line.replace(' Privilege', '')}
-                                            <span className="text-[var(--primary)]"> Privilege</span>
+                                            <span className="inline-block mt-2 px-3 pb-1 bg-[var(--primary)] text-white border border-[#e9e3d8] rounded-2xl shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)]"> Privilege</span>
                                         </>
                                     ) : (
                                         line
@@ -156,19 +153,19 @@ export default function MembershipSection() {
                             ))}
                         </h2>
                         
-                        <p className="text-xl text-zinc-600 dark:text-zinc-400 mb-12 font-medium leading-relaxed max-w-xl whitespace-pre-line">
+                        <p className="text-xl text-[#1d2321] mb-10 font-medium leading-relaxed max-w-xl whitespace-pre-line">
                             {displayHero.desc}
                         </p>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 mb-12">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
                             {displayBenefits.map((benefit: any, i: number) => (
-                                <div key={i} className="flex items-start gap-4 p-4 rounded-2xl hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors group">
-                                    <div className={`h-12 w-12 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${getColorClass(benefit.className)}`}>
+                                <div key={i} className="flex items-start gap-4 p-4 rounded-2xl bg-white border border-[#e9e3d8] shadow-[0_8px_24px_-12px_rgba(29,35,33,0.2)] hover:-translate-y-1 transition-transform group">
+                                    <div className={`h-12 w-12 rounded-full border border-[#e9e3d8] flex items-center justify-center flex-shrink-0 group-hover:-rotate-12 transition-transform ${getColorClass(benefit.className)}`}>
                                         {benefit.icon}
                                     </div>
                                     <div className="pt-1">
-                                        <h4 className="font-bold text-zinc-900 dark:text-zinc-50 text-lg">{benefit.title}</h4>
-                                        <p className="text-sm text-zinc-500 dark:text-zinc-400">{benefit.desc}</p>
+                                        <h4 className="font-extrabold text-[#1d2321] text-lg leading-tight">{benefit.title}</h4>
+                                        <p className="text-sm text-zinc-700 mt-1">{benefit.desc}</p>
                                     </div>
                                 </div>
                             ))}
@@ -176,11 +173,11 @@ export default function MembershipSection() {
 
                         <div className="flex flex-col sm:flex-row items-center gap-8">
                             {!user && (
-                                <div className="flex items-center gap-3 text-zinc-400 dark:text-zinc-500 text-base font-medium">
-                                    <Link href="/login" className="hover:text-[var(--primary)] transition-colors underline decoration-[var(--primary)]/30 underline-offset-4">Sign in</Link> to check your status
+                                <div className="flex items-center gap-3 text-[#1d2321] text-base font-semibold">
+                                    <Link href="/login" className="font-extrabold underline decoration-[3px] decoration-[var(--secondary)] underline-offset-4">Sign in</Link> to check your status
                                 </div>
                             )}
-                            <Link href="/membership" className="text-[var(--primary)] font-bold flex items-center gap-2 hover:translate-x-1 transition-transform">
+                            <Link href="/membership" className="mt-btn mt-btn--teal">
                                 Explore All Plans <ArrowRight size={18} />
                             </Link>
                         </div>
@@ -190,7 +187,7 @@ export default function MembershipSection() {
                     <div className="relative flex justify-center lg:justify-end animate-fade-in" style={{ animationDelay: '0.2s' }}>
                         <div className="relative z-10 w-full max-w-[400px]">
                             {loading ? (
-                                <div className="h-[500px] flex items-center justify-center bg-white/5  rounded-3xl border border-dashed border-zinc-200">
+                                <div className="h-[500px] flex items-center justify-center bg-white rounded-3xl border border-[#e9e3d8] border-dashed">
                                     <Loader2 className="animate-spin text-[var(--primary)]" />
                                 </div>
                             ) : (
@@ -198,9 +195,6 @@ export default function MembershipSection() {
                             )}
                         </div>
                         
-                        {/* Floating visual flair */}
-                        <div className="absolute -top-20 -right-20 h-64 w-64 bg-[var(--primary)]/10 rounded-full blur-[100px] animate-pulse-slow"></div>
-                        <div className="absolute -bottom-20 -left-20 h-64 w-64 bg-[var(--accent)]/10 rounded-full blur-[100px] animate-pulse-slow-reverse"></div>
                     </div>
                 </div>
             </div>

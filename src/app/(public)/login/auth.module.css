@@ -29,8 +29,7 @@
     max-width: 440px;
     padding: 3.5rem 3rem;
     border-radius: 24px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08),
-        0 0 0 1px rgba(255, 255, 255, 0.5);
+    box-shadow: var(--shadow);
     z-index: 10;
     border: 1px solid rgba(0, 128, 128, 0.1);
 }
@@ -75,7 +74,7 @@
 
 .errorMsg {
     background: #fff5f5;
-    border: 1px solid #feb2b2;
+    border: var(--border-thin);
     color: #c53030;
     padding: 0.75rem 1rem;
     border-radius: 12px;
@@ -95,7 +94,7 @@
 .socialBtn {
     width: 100%;
     padding: 1rem;
-    border: 1.5px solid var(--gray-medium);
+    border: var(--border-thin);
     border-radius: 14px;
     background: white;
     font-weight: 600;
@@ -106,14 +105,14 @@
     justify-content: center;
     gap: 0.75rem;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+    box-shadow: var(--shadow);
 }
 
 .socialBtn:hover:not(:disabled) {
-    background: #fdfdfd;
+    background: var(--cream);
     border-color: var(--primary);
     transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 128, 128, 0.08);
+    box-shadow: var(--shadow);
 }
 
 .socialBtn:active:not(:disabled) {

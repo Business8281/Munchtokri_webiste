@@ -89,14 +89,14 @@
     width: 100%;
     height: auto;
     border-radius: 30px;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow);
     border: 8px solid white;
-    transform: rotate(2deg);
+    transform: rotate(0deg);
     transition: transform 0.3s ease;
 }
 
 .imageLeft .contentImage {
-    transform: rotate(-2deg);
+    transform: rotate(0deg);
 }
 
 .contentImage:hover {
@@ -181,14 +181,14 @@
     font-size: 2rem;
     color: var(--accent);
     transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow);
 }
 
 .featureItem:hover .featureIcon {
     background: var(--accent);
     color: var(--primary);
-    transform: scale(1.1) rotate(5deg);
-    box-shadow: 0 10px 30px rgba(255, 183, 3, 0.4);
+    transform: scale(1.1) rotate(0deg);
+    box-shadow: var(--shadow);
 }
 
 /* Product Tags */
@@ -227,8 +227,8 @@
     border-radius: 12px;
     text-align: center;
     font-weight: 700;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-    border: 1px solid var(--gray-medium);
+    box-shadow: var(--shadow);
+    border: var(--border-thin);
     color: var(--primary);
     font-size: 1rem;
 }
@@ -276,7 +276,7 @@
     height: auto;
     border-radius: 24px;
     border: 8px solid white;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+    box-shadow: var(--shadow);
     margin-top: 2rem;
 }
 

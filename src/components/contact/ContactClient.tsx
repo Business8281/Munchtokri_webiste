@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { MapPin, Mail, Phone, Clock, PartyPopper } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import Button from '@/components/ui/Button/Button';
@@ -103,7 +104,7 @@ export default function ContactClient() {
 
                             <div className={styles.infoGrid}>
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>📍</div>
+                                    <div className={styles.infoIcon}><MapPin size={22} strokeWidth={2.2} /></div>
                                     <h3>Visit Us</h3>
                                     <p>
                                         {settings?.address ? (
@@ -117,7 +118,7 @@ export default function ContactClient() {
                                 </motion.div>
 
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>✉️</div>
+                                    <div className={styles.infoIcon}><Mail size={22} strokeWidth={2.2} /></div>
                                     <h3>Email Us</h3>
                                     <p>
                                         Support: {settings?.contactEmail || 'hello@munchtokri.com'}<br />
@@ -127,7 +128,7 @@ export default function ContactClient() {
                                 </motion.div>
 
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>📞</div>
+                                    <div className={styles.infoIcon}><Phone size={22} strokeWidth={2.2} /></div>
                                     <h3>Call Us</h3>
                                     <p>
                                         Customer Care: <a href={`tel:${settings?.contactNumber || '+919876543210'}`} className={styles.contactLink}>{settings?.contactNumber || '+91 98765 43210'}</a><br />
@@ -137,7 +138,7 @@ export default function ContactClient() {
                                 </motion.div>
 
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>⏰</div>
+                                    <div className={styles.infoIcon}><Clock size={22} strokeWidth={2.2} /></div>
                                     <h3>Business Hours</h3>
                                     <p>
                                         {settings?.businessHours ? (
@@ -156,7 +157,7 @@ export default function ContactClient() {
                             <div className={styles.formCard}>
                                 {formStatus === 'success' ? (
                                     <div style={{ textAlign: 'center', padding: '3rem 0' }}>
-                                        <div style={{ fontSize: '4rem', marginBottom: '2rem' }}>🎉</div>
+                                        <div className={styles.successIcon}><PartyPopper size={40} strokeWidth={2} /></div>
                                         <h2 style={{ color: 'var(--primary)', marginBottom: '1rem' }}>Message Sent!</h2>
                                         <p style={{ color: 'var(--text-secondary)' }}>
                                             Thank you for reaching out. A member of the {settings?.storeName || 'Munch Tokri'} family will be in touch with you shortly.

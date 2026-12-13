@@ -6,7 +6,7 @@ import { useCart, CartItem } from '@/contexts/CartContext';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBag, Zap, Loader2 } from 'lucide-react';
+import { ShoppingBag, Zap, Loader2, Gift } from 'lucide-react';
 import StarRating from '@/components/ui/StarRating/StarRating';
 import { tracker } from '@/lib/analytics/tracker';
 import { sortComboVariantsLowToHigh } from '@/lib/constants';
@@ -205,8 +205,8 @@ const ProductCard: React.FC<ProductCardProps> = ({
                                 <span className={styles.ratingCount}>({numReviews})</span>
                             </div>
                         ) : category === 'Combos' ? (
-                            <div className={styles.ratingBadge} style={{ background: '#e0f2fe', borderColor: '#bae6fd' }}>
-                                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0369a1' }}>🎁 Pack</span>
+                            <div className={`${styles.ratingBadge} ${styles.packBadge}`}>
+                                <span><Gift size={12} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />Pack</span>
                             </div>
                         ) : null}
                     </div>
@@ -216,7 +216,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
             <div className={styles.cardActions}>
                 {hasMultipleVariants && (
                     <div 
-                        style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.75rem' }} 
+                        className={styles.variantRow}
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                     >
                         {sortedVariants?.map((v, idx) => (
@@ -228,17 +228,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
                                     e.stopPropagation();
                                     setSelectedVariantIdx(idx);
                                 }}
-                                style={{
-                                    padding: '0.25rem 0.6rem',
-                                    fontSize: '0.72rem',
-                                    fontWeight: 600,
-                                    borderRadius: '6px',
-                                    border: selectedVariantIdx === idx ? '1.5px solid #005A36' : '1px solid #d1d5db',
-                                    background: selectedVariantIdx === idx ? '#ecfdf5' : '#ffffff',
-                                    color: selectedVariantIdx === idx ? '#005A36' : '#4b5563',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.15s ease'
-                                }}
+                                className={`${styles.variantChip} ${selectedVariantIdx === idx ? styles.variantChipActive : ''}`}
                             >
                                 {v.title}{v.grams ? ` (${v.grams}g)` : ''}
                             </button>

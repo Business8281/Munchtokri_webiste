@@ -65,7 +65,7 @@
 
 .ingredientCard {
     background: white;
-    border: 1px solid #eee;
+    border: var(--border-thin);
     border-radius: 12px;
     padding: 1rem;
     text-align: center;
@@ -74,13 +74,13 @@
 
 .ingredientCard:hover {
     border-color: var(--primary);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: var(--shadow);
 }
 
 .ingredientImage {
     position: relative;
     aspect-ratio: 1/1;
-    background: #f9f9f9;
+    background: var(--cream);
     border-radius: 50%;
     margin-bottom: 1rem;
 }
@@ -142,7 +142,7 @@
     border-radius: 20px;
     position: sticky;
     top: 2rem;
-    box-shadow: 0 15px 40px rgba(var(--primary-rgb), 0.2);
+    box-shadow: var(--shadow);
     color: white;
 }
 
@@ -150,7 +150,7 @@
     font-size: 1.75rem;
     margin-bottom: 0.5rem;
     color: white;
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
 }
 
 .emptyMsg {
@@ -260,7 +260,7 @@
     justify-content: center;
     gap: 0.5rem;
     transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow);
 }
 
 .buyNowBtn:hover:not(:disabled) {
@@ -305,7 +305,7 @@
     width: 100%;
     background: #ffffff;
     color: #dc2626;
-    border: 2px solid #ffffff;
+    border: var(--border-thin);
     font-weight: 700;
     padding: 0.8rem 1rem;
     border-radius: 50px;
@@ -316,7 +316,7 @@
     justify-content: center;
     gap: 0.5rem;
     transition: all 0.2s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow);
 }
 
 .codBtn:hover:not(:disabled) {
@@ -412,5 +412,12 @@
 @media (max-width: 400px) {
     .ingredientGrid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* Phones: keep the page title clear of the sticky header */
+@media (max-width: 767px) {
+    .buildContainer {
+        padding-top: 3.5rem !important;
     }
 }

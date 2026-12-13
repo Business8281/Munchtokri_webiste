@@ -14,9 +14,9 @@
     background: white;
     padding: 3rem 2rem;
     border-radius: 2rem;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow);
     text-align: center;
-    border: 1px solid #f1f5f9;
+    border: var(--border-thin);
     position: relative;
     overflow: hidden;
 }
@@ -63,27 +63,27 @@
 .title {
     font-size: 2.25rem;
     font-weight: 900;
-    color: #0f172a;
+    color: var(--ink);
     margin-bottom: 0.5rem;
     font-family: var(--font-outfit), sans-serif;
 }
 
 .subtitle {
     font-size: 1.1rem;
-    color: #475569;
+    color: var(--text-secondary);
     font-weight: 500;
     margin-bottom: 2rem;
 }
 
 .detailsBox {
-    background: #f8fafc;
+    background: var(--cream);
     border-radius: 1rem;
     padding: 1.5rem;
     margin-bottom: 2rem;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
-    border: 1px solid #e2e8f0;
+    border: var(--border-thin);
 }
 
 .detailItem {
@@ -94,12 +94,12 @@
 }
 
 .detailLabel {
-    color: #64748b;
+    color: var(--text-secondary);
     font-weight: 500;
 }
 
 .detailValue {
-    color: #0f172a;
+    color: var(--ink);
     font-weight: 700;
     font-family: monospace;
 }
@@ -116,11 +116,11 @@
     font-size: 0.9rem;
     font-weight: 600;
     margin-bottom: 1.5rem;
-    border: 1px solid #dcfce7;
+    border: var(--border-thin);
 }
 
 .message {
-    color: #64748b;
+    color: var(--text-secondary);
     line-height: 1.6;
     margin-bottom: 2.5rem;
     font-size: 1rem;
@@ -143,18 +143,18 @@
     justify-content: center;
     gap: 0.75rem;
     transition: all 0.2s;
-    box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.2);
+    box-shadow: var(--shadow);
 }
 
 .primaryBtn:hover {
     background: #c2410c;
     transform: translateY(-2px);
-    box-shadow: 0 10px 15px -3px rgba(234, 88, 12, 0.3);
+    box-shadow: var(--shadow);
 }
 
 .secondaryBtn {
-    background: #f1f5f9;
-    color: #334155;
+    background: var(--cream);
+    color: var(--ink);
     padding: 1rem 1.5rem;
     border-radius: 0.75rem;
     font-weight: 600;
@@ -163,7 +163,7 @@
     justify-content: center;
     gap: 0.75rem;
     transition: all 0.2s;
-    border: 1px solid #e2e8f0;
+    border: var(--border-thin);
 }
 
 .secondaryBtn:hover {
@@ -182,7 +182,7 @@
 
 @keyframes spin {
     from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    to { transform: rotate(0deg); }
 }
 
 .timeoutBox {
@@ -190,14 +190,14 @@
     padding: 1.5rem;
     background: #fff7ed;
     border-radius: 1rem;
-    border: 1px solid #ffedd5;
+    border: var(--border-thin);
     color: #b45309;
 }
 
 .waitInfo {
     margin-top: 2rem;
     font-size: 0.8rem;
-    color: #94a3b8;
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     font-weight: 600;

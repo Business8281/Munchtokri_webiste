@@ -3,13 +3,15 @@
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ShieldCheck, Leaf, Droplets, History, Sprout, Hammer, Star, ChevronLeft, ChevronRight, Mouse } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ShieldCheck, Leaf, Droplets, History, Sprout, Hammer, Star, ChevronLeft, ChevronRight, Mouse, ArrowRight, ChevronDown } from 'lucide-react';
+import { motion, useScroll, useTransform, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useProducts } from '@/hooks/useFirestore';
 import Button from '@/components/ui/Button/Button';
 import ProductCard from '@/components/ui/Card/ProductCard';
 import { Product } from '@/types';
 import MembershipSection from '@/components/home/MembershipSection';
+import HeroFrameCanvas from '@/components/home/HeroFrameCanvas';
+import FunkyTicker from '@/components/ui/FunkyTicker/FunkyTicker';
 import styles from '@/app/(public)/page.module.css';
 
 const featureIcons: Record<string, React.ReactNode> = {
@@ -46,62 +48,62 @@ export default function HomeClient({ bestSellers }: HomeClientProps) {
         bestSellers.filter(p => p.isActive !== false && p.status !== 'Inactive')
     );
     const scrollContainerRef = useRef<HTMLDivElement>(null);
-    const videoRef = useRef<HTMLVideoElement>(null);
 
+    // Scroll-driven hero: the video starts as an inset rounded frame and grows to full-bleed,
+    // the headline drifts away and a short caption takes its place.
+    const heroScrollRef = useRef<HTMLElement>(null);
+    const reduceMotion = useReducedMotion();
+    const { scrollYProgress: heroProgress } = useScroll({
+        target: heroScrollRef,
+        offset: ['start start', 'end end'],
+    });
+    const [heroInsetStart, setHeroInsetStart] = useState({ top: 132, side: 24, bottom: 24, radius: 28 });
+    // Mirror of heroInsetStart as a motion value, so the clip recomputes as soon as
+    // the header is measured (a plain useTransform output range only updates on scroll).
+    const insetTopMV = useMotionValue(heroInsetStart.top);
+    const insetSideMV = useMotionValue(heroInsetStart.side);
+    const insetBottomMV = useMotionValue(heroInsetStart.bottom);
+    const insetRadiusMV = useMotionValue(heroInsetStart.radius);
     useEffect(() => {
-        const video = videoRef.current;
-        if (!video) return;
-
-        // Force muted via JS to bypass browser inconsistencies
-        video.muted = true;
-        video.defaultMuted = true;
-
-        const attemptPlay = async () => {
-            try {
-                // Ensure muted again before trying to play
-                video.muted = true;
-                await video.play();
-                console.log("Hero video playing successfully");
-            } catch (error) {
-                console.log("Autoplay blocked or failed, waiting for interaction");
-                
-                // On block, we wait for any interaction to trigger play
-                const triggerPlay = () => {
-                    video.play().catch(e => console.log("Manual play failed:", e));
-                    window.removeEventListener('click', triggerPlay);
-                    window.removeEventListener('touchstart', triggerPlay);
-                    window.removeEventListener('scroll', triggerPlay);
-                };
-                window.addEventListener('click', triggerPlay, { once: true });
-                window.addEventListener('touchstart', triggerPlay, { once: true });
-                window.addEventListener('scroll', triggerPlay, { once: true });
-            }
+        insetTopMV.set(heroInsetStart.top);
+        insetSideMV.set(heroInsetStart.side);
+        insetBottomMV.set(heroInsetStart.bottom);
+        insetRadiusMV.set(heroInsetStart.radius);
+    }, [heroInsetStart, insetTopMV, insetSideMV, insetBottomMV, insetRadiusMV]);
+    useEffect(() => {
+        // Start the frame just below the fixed header (announcement bar + nav),
+        // measured live because its height varies with screen size and fonts.
+        const header = document.querySelector('header');
+        const update = () => {
+            const mobile = window.innerWidth < 768;
+            const headerH = header ? Math.ceil(header.getBoundingClientRect().height) : (mobile ? 112 : 136);
+            setHeroInsetStart(mobile
+                ? { top: headerH, side: 0, bottom: 0, radius: 0 }
+                : { top: headerH + 16, side: 24, bottom: 24, radius: 28 });
         };
-
-        // Small initial delay can help some browsers resolve the stream
-        const initialPlayTimeout = setTimeout(attemptPlay, 150);
-
-        // Keep-alive: Sometimes videos pause when the tab goes background or power mode changes
-        const keepAlive = setInterval(() => {
-            if (video && video.paused) {
-                video.play().catch(() => {});
-            }
-        }, 3000);
-
-        const handleVisibility = () => {
-            if (document.visibilityState === 'visible' && video.paused) {
-                video.play().catch(() => {});
-            }
-        };
-
-        document.addEventListener('visibilitychange', handleVisibility);
-
+        update();
+        window.addEventListener('resize', update);
+        const ro = header && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+        if (header && ro) ro.observe(header);
         return () => {
-            clearTimeout(initialPlayTimeout);
-            clearInterval(keepAlive);
-            document.removeEventListener('visibilitychange', handleVisibility);
+            window.removeEventListener('resize', update);
+            ro?.disconnect();
         };
     }, []);
+    const heroClip = useTransform(
+        [heroProgress, insetTopMV, insetSideMV, insetBottomMV, insetRadiusMV],
+        ([p, top, side, bottom, radius]: number[]) => {
+            const k = 1 - Math.min(1, Math.max(0, p / 0.12)); // 1 at top → 0 once expanded
+            return `inset(${top * k}px ${side * k}px ${bottom * k}px ${side * k}px round ${radius * k}px)`;
+        }
+    );
+    // The image sequence plays across almost the whole scroll track.
+    const heroFrameProgress = useTransform(heroProgress, [0.02, 0.97], [0, 1]);
+    const heroTextOpacity = useTransform(heroProgress, [0.06, 0.14], [1, 0]);
+    const heroTextY = useTransform(heroProgress, [0, 0.14], [0, -80]);
+    const heroCaptionOpacity = useTransform(heroProgress, [0.84, 0.92, 1], [0, 1, 1]);
+    const heroCaptionY = useTransform(heroProgress, [0.84, 0.92], [40, 0]);
+    const heroHintOpacity = useTransform(heroProgress, [0, 0.03], [1, 0]);
 
     useEffect(() => {
         if (!loading && liveProducts.length > 0) {
@@ -148,65 +150,118 @@ export default function HomeClient({ bestSellers }: HomeClientProps) {
                     })
                 }}
             />
-            <section className={styles.hero}>
-                <video
-                    ref={videoRef}
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    preload="auto"
-                    className={styles.heroVideo}
-                    poster="/images/hero_snacks.png"
-                    style={{ background: '#000' }}
-                >
-                    <source src="/herovideo.mp4" type="video/mp4" />
-                    <source src="/herovideo.webm" type="video/webm" />
-                    Your browser does not support the video tag.
-                </video>
-                <div className={styles.heroOverlay}></div>
-                <div className={`${styles.heroContainer} container`}>
-                    <div className={styles.heroContent}>
-                        <motion.span
-                            className={styles.heroLabel}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.6 }}
-                        >
-                            ESTABLISHED 1961 - MALLESWARAM
-                        </motion.span>
-                        <motion.h1
-                            className={styles.heroTitle}
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, delay: 0.2 }}
-                        >
-                            Authentic <br />
-                            <span>Karnataka Snacks</span> <br />
-                            Since 1961
-                        </motion.h1>
-                        <motion.p
-                            className={styles.heroDesc}
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, delay: 0.4 }}
-                        >
-                            Handcrafted traditional snacks made with natural ingredients, roasted
-                            in fire breeze and backed by 60+ years of heritage.
-                        </motion.p>
+            <section
+                ref={heroScrollRef}
+                className={styles.heroScroll}
+                style={{ '--hero-top': `${heroInsetStart.top}px` } as React.CSSProperties}
+            >
+                <div className={styles.heroSticky}>
+                    <motion.div
+                        className={styles.heroFrame}
+                        style={reduceMotion ? undefined : { clipPath: heroClip }}
+                    >
+                        <HeroFrameCanvas progress={heroFrameProgress} className={styles.heroVideo} />
+                        <div className={styles.heroOverlay}></div>
+
                         <motion.div
-                            className={styles.heroBtns}
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.8, delay: 0.6 }}
+                            className={`${styles.heroContainer} container`}
+                            style={reduceMotion ? undefined : { opacity: heroTextOpacity, y: heroTextY }}
                         >
-                            <Link href="/shop">
-                                <Button variant="primary" size="lg">Shop Now</Button>
-                            </Link>
+                            <div className={styles.heroContent}>
+                                <motion.span
+                                    className={styles.heroEyebrow}
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.6 }}
+                                >
+                                    <i className={styles.heroEyebrowDot} aria-hidden="true" />
+                                    <span>Established 1961 · Malleswaram<span className={styles.heroEyebrowCity}>, Bengaluru</span></span>
+                                </motion.span>
+                                <motion.h1
+                                    className={styles.heroTitle}
+                                    initial={{ opacity: 0, y: 30 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.8, delay: 0.2 }}
+                                >
+                                    Authentic<br /> <span className={styles.heroTitleMid}>Karnataka <em className={styles.heroSquiggle}>Snacks</em></span> <span className={styles.heroTitleAccent}>Since 1961</span>
+                                </motion.h1>
+                                <motion.p
+                                    className={styles.heroDesc}
+                                    initial={{ opacity: 0, y: 30 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.8, delay: 0.4 }}
+                                >
+                                    Handcrafted traditional snacks made with natural ingredients, roasted
+                                    in fire breeze and backed by 60+ years of heritage.
+                                </motion.p>
+                                <motion.div
+                                    className={styles.heroCtas}
+                                    initial={{ opacity: 0, y: 30 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.8, delay: 0.6 }}
+                                >
+                                    <Link href="/shop" className={styles.heroCtaPrimary}>
+                                        <span>Shop Now</span>
+                                        <i className={styles.heroCtaIcon} aria-hidden="true"><ArrowRight size={18} /></i>
+                                    </Link>
+                                    <Link href="/combos" className={styles.heroCtaGhost}>
+                                        Explore Combos
+                                    </Link>
+                                </motion.div>
+
+                                {/* Spinning brand sticker */}
+                                <motion.div
+                                    className={styles.heroBadge}
+                                    aria-hidden="true"
+                                    initial={{ opacity: 0, scale: 0.6, rotate: -20 }}
+                                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                                    transition={{ duration: 0.7, delay: 0.9, type: 'spring' }}
+                                >
+                                    <svg viewBox="0 0 200 200" className={styles.heroBadgeRing}>
+                                        <defs>
+                                            <path id="heroBadgeCircle" d="M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0" />
+                                        </defs>
+                                        <circle cx="100" cy="100" r="95" fill="#e31e24" stroke="#0b3b3b" strokeWidth="4" />
+                                        <circle cx="100" cy="100" r="52" fill="#f4b41a" stroke="#0b3b3b" strokeWidth="3" />
+                                        <text fill="#fff" fontSize="17" fontWeight="800" letterSpacing="3">
+                                            <textPath href="#heroBadgeCircle">60+ YEARS OF CRUNCH ✺ FIRE ROASTED ✺</textPath>
+                                        </text>
+                                    </svg>
+                                    <span className={styles.heroBadgeCenter}>
+                                        <small>since</small>
+                                        1961
+                                    </span>
+                                </motion.div>
+                            </div>
+
                         </motion.div>
-                    </div>
+
+                        {!reduceMotion && (
+                            <motion.div className={styles.heroCaption} style={{ opacity: heroCaptionOpacity, y: heroCaptionY }}>
+                                <span>Roasted fresh.</span>
+                                <span>Packed with 60+ years of crunch.</span>
+                            </motion.div>
+                        )}
+
+                        {!reduceMotion && (
+                            <motion.div className={styles.scrollHint} style={{ opacity: heroHintOpacity }} aria-hidden="true">
+                                <Mouse size={18} className={styles.scrollHintMouse} />
+                                <span>Scroll</span>
+                                <span className={styles.scrollHintPhone}>
+                                    Scroll to explore <ChevronDown size={16} strokeWidth={3} />
+                                </span>
+                            </motion.div>
+                        )}
+                    </motion.div>
                 </div>
             </section>
+
+            {/* Funky crossed ribbons */}
+            <FunkyTicker
+                className={styles.homeTicker}
+                front={['Stay Munchy', 'Crunch Loud', 'Snack Happy', 'Since 1961']}
+                back={['Fire Roasted', 'Made in Bengaluru', 'Fresh Batches', 'Pure Crunch']}
+            />
 
             {/* Best Sellers */}
             <section className={styles.bestSellers}>

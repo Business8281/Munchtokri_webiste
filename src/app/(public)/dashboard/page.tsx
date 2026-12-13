@@ -35,7 +35,8 @@ import {
     CreditCard,
     CheckCircle2,
     Calendar,
-    Zap
+    Zap,
+    Gift
 } from 'lucide-react';
 import { useNotification } from '@/contexts/NotificationContext';
 import styles from './dashboard.module.css';
@@ -558,7 +559,7 @@ function DashboardContent() {
                                                                              <p style={{ margin: 0, fontWeight: 700, fontSize: '0.9rem', color: '#1e293b' }}>{name}</p>
                                                                              <div style={{ marginTop: '0.2rem', paddingLeft: '0.5rem', borderLeft: '2px solid #0d9488' }}>
                                                                                  <p style={{ margin: '0 0 0.25rem', fontSize: '0.75rem', fontWeight: 700, color: '#0f766e' }}>
-                                                                                     🎁 Pack of {products.length} includes:
+                                                                                     <Gift size={13} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />Pack of {products.length} includes:
                                                                                  </p>
                                                                                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, color: '#334155', fontSize: '0.8rem', lineHeight: 1.5 }}>
                                                                                      {products.map((p: any, i: number) => (

@@ -10,6 +10,7 @@ import { useCart } from '@/contexts/CartContext';
 import { Combo, ComboProduct } from '@/types';
 import { toast, Toaster } from 'react-hot-toast';
 import { tracker } from '@/lib/analytics/tracker';
+import { Gift, Scale, Leaf, Lock } from 'lucide-react';
 import { sortComboVariantsLowToHigh } from '@/lib/constants';
 import { 
     ChevronRight, 
@@ -146,7 +147,7 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
 
         if (openDrawer) {
             toast.success(`${itemName} added to cart!`, {
-                icon: '🎁',
+                icon: <Gift size={18} color="#f4b41a" />,
                 style: { borderRadius: '12px', background: '#1e293b', color: '#fff' }
             });
         }
@@ -213,7 +214,7 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                                 }}
                             />
                             <div className={styles.packBadge}>
-                                ✨ {packLabel}
+                                <Sparkles size={13} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />{packLabel}
                             </div>
                             {savingsAmount > 0 && (
                                 <div className={styles.savingsBadge}>
@@ -271,7 +272,7 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                             </div>
                             <div className={styles.metaItem}>
                                 <span className={styles.metaLabel}>Availability</span>
-                                <span className={styles.metaValue} style={{ color: currentStatus === 'Out of Stock' ? '#ef4444' : '#16a34a' }}>
+                                <span className={`${styles.metaValue} ${currentStatus === 'Out of Stock' ? styles.metaValueOut : styles.metaValueIn}`}>
                                     {currentStatus}
                                 </span>
                             </div>
@@ -279,55 +280,20 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
 
                         {/* Interactive Variant / Pack Size Selector */}
                         {hasVariants && sortedVariants.length > 0 && (
-                            <div style={{
-                                margin: '1.25rem 0 1.5rem',
-                                padding: '1.25rem',
-                                background: '#f8fafc',
-                                border: '1.5px solid #cbd5e1',
-                                borderRadius: '16px',
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
-                            }}>
-                                <div style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    marginBottom: '1rem',
-                                    flexWrap: 'wrap',
-                                    gap: '0.5rem'
-                                }}>
-                                    <span style={{
-                                        fontSize: '0.85rem',
-                                        fontWeight: 800,
-                                        color: '#1e293b',
-                                        textTransform: 'uppercase',
-                                        letterSpacing: '0.5px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px'
-                                    }}>
-                                        <Sparkles size={15} color="#0d9488" />
+                            <div className={styles.variantPanel}>
+                                <div className={styles.variantPanelHead}>
+                                    <span className={styles.variantPanelLabel}>
+                                        <Sparkles size={15} />
                                         Select Pack Option / Variant:
                                     </span>
                                     {selectedVariant && (
-                                        <span style={{
-                                            fontSize: '0.78rem',
-                                            fontWeight: 700,
-                                            color: '#0f766e',
-                                            background: '#ccfbf1',
-                                            border: '1px solid #99f6e4',
-                                            padding: '0.2rem 0.65rem',
-                                            borderRadius: '9999px'
-                                        }}>
+                                        <span className={styles.variantSelectedTag}>
                                             Selected: {selectedVariant.title} {currentGrams > 0 ? `(${currentGrams}g)` : ''}
                                         </span>
                                     )}
                                 </div>
 
-                                <div style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                                    gap: '0.85rem'
-                                }}>
+                                <div className={styles.variantGrid}>
                                     {sortedVariants.map((v, idx) => {
                                         const isSelected = selectedVariantIndex === idx;
                                         const isOut = v.status === 'Out of Stock';
@@ -340,118 +306,42 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                                                 type="button"
                                                 onClick={() => setSelectedVariantIndex(idx)}
                                                 disabled={isOut}
-                                                style={{
-                                                    display: 'flex',
-                                                    flexDirection: 'column',
-                                                    alignItems: 'flex-start',
-                                                    padding: '0.9rem 1rem',
-                                                    background: isSelected ? '#f0fdfa' : '#ffffff',
-                                                    border: isSelected ? '2px solid #0d9488' : '2px solid #e2e8f0',
-                                                    borderRadius: '12px',
-                                                    cursor: isOut ? 'not-allowed' : 'pointer',
-                                                    textAlign: 'left',
-                                                    transition: 'all 0.2s ease',
-                                                    position: 'relative',
-                                                    boxShadow: isSelected ? '0 4px 12px rgba(13, 148, 136, 0.15)' : '0 1px 3px rgba(0,0,0,0.04)',
-                                                    opacity: isOut ? 0.5 : 1,
-                                                    width: '100%'
-                                                }}
+                                                className={`${styles.variantOption} ${isSelected ? styles.variantOptionActive : ''} ${isOut ? styles.variantOptionOut : ''}`}
                                             >
-                                                <div style={{
-                                                    display: 'flex',
-                                                    justifyContent: 'space-between',
-                                                    alignItems: 'center',
-                                                    width: '100%',
-                                                    marginBottom: '0.25rem'
-                                                }}>
-                                                    <span style={{
-                                                        fontSize: '0.92rem',
-                                                        fontWeight: 700,
-                                                        color: isSelected ? '#0f766e' : '#0f172a'
-                                                    }}>
+                                                <div className={styles.variantOptionTop}>
+                                                    <span className={styles.variantOptionTitle}>
                                                         {v.title}
                                                     </span>
-                                                    <div style={{
-                                                        width: '18px',
-                                                        height: '18px',
-                                                        borderRadius: '50%',
-                                                        border: isSelected ? '2px solid #0d9488' : '2px solid #cbd5e1',
-                                                        background: isSelected ? '#0d9488' : '#ffffff',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        flexShrink: 0
-                                                    }}>
+                                                    <div className={styles.variantRadio}>
                                                         {isSelected && <Check size={12} color="#ffffff" strokeWidth={3} />}
                                                     </div>
                                                 </div>
 
                                                 {vGrams > 0 && (
-                                                    <div style={{
-                                                        fontSize: '0.74rem',
-                                                        fontWeight: 700,
-                                                        color: isSelected ? '#0f766e' : '#0369a1',
-                                                        background: isSelected ? '#ccfbf1' : '#f0f9ff',
-                                                        border: isSelected ? '1px solid #99f6e4' : '1px solid #bae6fd',
-                                                        padding: '1px 7px',
-                                                        borderRadius: '6px',
-                                                        marginBottom: '0.4rem',
-                                                        width: 'fit-content',
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '3px'
-                                                    }}>
-                                                        ⚖️ {vGrams}g
+                                                    <div className={styles.variantGrams}>
+                                                        <Scale size={12} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />{vGrams}g
                                                     </div>
                                                 )}
 
-                                                <div style={{
-                                                    display: 'flex',
-                                                    alignItems: 'baseline',
-                                                    gap: '0.45rem',
-                                                    marginBottom: '0.35rem'
-                                                }}>
-                                                    <span style={{
-                                                        fontSize: '1.15rem',
-                                                        fontWeight: 800,
-                                                        color: isSelected ? '#0d9488' : '#1e293b'
-                                                    }}>
+                                                <div className={styles.variantPriceRow}>
+                                                    <span className={styles.variantPrice}>
                                                         ₹{v.price.toLocaleString('en-IN')}
                                                     </span>
                                                     {v.originalPrice > v.price && (
-                                                        <span style={{
-                                                            fontSize: '0.78rem',
-                                                            color: '#94a3b8',
-                                                            textDecoration: 'line-through'
-                                                        }}>
+                                                        <span className={styles.variantOriginal}>
                                                             ₹{v.originalPrice.toLocaleString('en-IN')}
                                                         </span>
                                                     )}
                                                 </div>
 
                                                 {vSavings > 0 && !isOut && (
-                                                    <div style={{
-                                                        fontSize: '0.72rem',
-                                                        fontWeight: 700,
-                                                        color: '#059669',
-                                                        background: '#ecfdf5',
-                                                        border: '1px solid #a7f3d0',
-                                                        padding: '2px 7px',
-                                                        borderRadius: '6px'
-                                                    }}>
+                                                    <div className={styles.variantSave}>
                                                         Save ₹{vSavings}
                                                     </div>
                                                 )}
 
                                                 {isOut && (
-                                                    <div style={{
-                                                        fontSize: '0.72rem',
-                                                        fontWeight: 700,
-                                                        color: '#ef4444',
-                                                        background: '#fee2e2',
-                                                        padding: '2px 7px',
-                                                        borderRadius: '6px'
-                                                    }}>
+                                                    <div className={styles.variantOut}>
                                                         Out of Stock
                                                     </div>
                                                 )}
@@ -496,7 +386,7 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                             <div className={styles.breakdownDivider} />
                             <div className={styles.breakdownTotalRow}>
                                 <span>Final Combo Pack Price</span>
-                                <span style={{ color: 'var(--primary)', fontSize: '1.2rem' }}>₹{currentPrice.toLocaleString('en-IN')}</span>
+                                <span className={styles.breakdownTotalValue}>₹{currentPrice.toLocaleString('en-IN')}</span>
                             </div>
                             {savingsAmount > 0 && (
                                 <div className={styles.breakdownSavingsTag}>
@@ -552,13 +442,13 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                         {/* Trust Strip */}
                         <div className={styles.trustStrip}>
                             <div className={styles.trustItem}>
-                                <span>🌿</span> 100% Traditional Recipe
+                                <Leaf size={16} strokeWidth={2.4} /> 100% Traditional Recipe
                             </div>
                             <div className={styles.trustItem}>
-                                <span>🔒</span> Airtight Fresh Packaging
+                                <Lock size={16} strokeWidth={2.4} /> Airtight Fresh Packaging
                             </div>
                             <div className={styles.trustItem}>
-                                <span>🚚</span> Quick Dispatch
+                                <Truck size={16} strokeWidth={2.4} /> Quick Dispatch
                             </div>
                         </div>
                     </div>
@@ -623,7 +513,7 @@ export default function ComboDetailsClient({ initialCombo }: ComboDetailsClientP
                     <div className={styles.bottomBanner}>
                         <div>
                             <div className={styles.bottomBannerTitle}>
-                                🎁 Great for Family Snacking or Gifting
+                                <Gift size={18} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />Great for Family Snacking or Gifting
                             </div>
                             <div className={styles.bottomBannerText}>
                                 You get {packCount} distinct traditional snacks ({totalGrams}g total) for only ₹{combo.price}. Total savings of ₹{savingsAmount}!

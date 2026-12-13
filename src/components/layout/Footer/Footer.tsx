@@ -33,8 +33,28 @@ const Footer = () => {
         fetchSettings();
     }, []);
 
+    // Ticker phrases: one group is long enough to cover very wide screens,
+    // and it's rendered twice so the -50% loop is seamless.
+    const tickerFront = Array.from({ length: 4 }, () => ['Stay Munchy', 'Crunch Loud', 'Snack Happy', 'Since 1961']).flat();
+    const tickerBack = Array.from({ length: 4 }, () => ['Fire Roasted', 'Made in Bengaluru', 'Fresh Batches', 'Pure Crunch']).flat();
+    const renderTrack = (items: string[]) => (
+        <div className={styles.tickerTrack}>
+            {[0, 1].map((g) => (
+                <div className={styles.tickerGroup} key={g}>
+                    {items.map((t, i) => (
+                        <span key={i}>{t}<i>✺</i></span>
+                    ))}
+                </div>
+            ))}
+        </div>
+    );
+
     return (
         <footer className={styles.footer}>
+            <div className={styles.ribbons} aria-hidden="true">
+                <div className={`${styles.ribbon} ${styles.ribbonBack}`}>{renderTrack(tickerBack)}</div>
+                <div className={`${styles.ribbon} ${styles.ribbonFront}`}>{renderTrack(tickerFront)}</div>
+            </div>
             <div className={`${styles.container} container`}>
                 <div className={styles.brand}>
                     <div className={styles.logoWrapper}>
@@ -98,7 +118,7 @@ const Footer = () => {
                 <div className={`${styles.container} ${styles.bottomContainer}`}>
                     <p>&copy; {new Date().getFullYear()} {settings?.storeName || 'Munch Tokri'} - Traditional Karnataka Snacks since 1961.</p>
                     <p className={styles.developer}>
-                        Developed by <a href="https://www.xrmarketing.in" target="_blank" rel="noopener noreferrer">xrmarketing</a>
+                        Developed by <span>Bipminds Tech</span>
                     </p>
                 </div>
             </div>

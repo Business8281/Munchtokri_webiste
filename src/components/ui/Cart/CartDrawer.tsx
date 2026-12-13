@@ -3,7 +3,7 @@
 import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, Trash2, Plus, Minus, ShoppingBag, Pencil, Truck, Loader2 } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, Pencil, Truck, Loader2, Package } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/contexts/CartContext';
 import { useStoreSettings } from '@/hooks/useStoreSettings';
@@ -11,6 +11,8 @@ import Button from '../Button/Button';
 import RazorpayMagicCheckoutWidget from '../RazorpayMagicCheckoutWidget/RazorpayMagicCheckoutWidget';
 import { useMagicCheckout } from '@/hooks/useMagicCheckout';
 import { tracker } from '@/lib/analytics/tracker';
+import CartSuggestions from './CartSuggestions';
+import OffersStrip from '../OffersStrip/OffersStrip';
 import styles from './cart.module.css';
 
 export default function CartDrawer() {
@@ -192,6 +194,8 @@ export default function CartDrawer() {
                                     </div>
                                 </div>
                             ))}
+                            <OffersStrip className={styles.cartOffers} />
+                            <CartSuggestions />
                         </div>
                     )}
                 </div>
@@ -224,7 +228,7 @@ export default function CartDrawer() {
                                         </span>
                                     </div>
 
-                                    <div className={styles.totals} style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.4rem', marginTop: '0.2rem', marginBottom: '0.35rem' }}>
+                                    <div className={styles.totals} style={{ borderTop: '2px dashed #1d2321', paddingTop: '0.5rem', marginTop: '0.3rem', marginBottom: '0.35rem' }}>
                                         <span>Total Amount</span>
                                         <span>₹{onlineTotal.toFixed(2)}</span>
                                     </div>
@@ -232,16 +236,17 @@ export default function CartDrawer() {
                                     <div style={{
                                         margin: '0.35rem 0 0.6rem 0',
                                         padding: '0.45rem 0.65rem',
-                                        backgroundColor: isFreeShipping ? '#f0fdf4' : '#f8fafc',
-                                        border: `1px solid ${isFreeShipping ? '#86efac' : '#e2e8f0'}`,
-                                        borderRadius: '6px',
+                                        backgroundColor: isFreeShipping ? '#e2f2ee' : '#fbf1dc',
+                                        border: '1px solid #e9e3d8',
+                                        borderRadius: '999px',
                                         fontSize: '0.78rem',
+                                        fontWeight: 700,
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between',
-                                        color: isFreeShipping ? '#166534' : '#475569',
+                                        color: '#1d2321',
                                     }}>
-                                        <span>🚚 {isFreeShipping ? 'FREE Delivery' : `Delivery: ₹${storeSettings.shippingRate}`}</span>
+                                        <span><Truck size={14} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />{isFreeShipping ? 'FREE Delivery' : `Delivery: ₹${storeSettings.shippingRate}`}</span>
                                         <span style={{ fontWeight: 600 }}>
                                             {isFreeShipping
                                                 ? `Orders above ₹${storeSettings.freeShippingThreshold}`
@@ -281,7 +286,7 @@ export default function CartDrawer() {
                                         color: '#92400e',
                                     }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '0.25rem' }}>
-                                            <span>📦 Cash on Delivery (100% COD)</span>
+                                            <span><Package size={14} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />Cash on Delivery (100% COD)</span>
                                             <span>Total: ₹{totalCodAmount.toFixed(2)}</span>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.75rem', marginBottom: '0.15rem' }}>
@@ -351,14 +356,14 @@ export default function CartDrawer() {
                                     <div style={{
                                         margin: '0.65rem 0 0.35rem 0',
                                         padding: '0.55rem 0.75rem',
-                                        backgroundColor: '#fff7ed',
-                                        border: '1px dashed #fb923c',
-                                        borderRadius: '8px',
+                                        backgroundColor: '#ffffff',
+                                        border: '1px dashed #e9e3d8',
+                                        borderRadius: '14px',
                                         fontSize: '0.78rem',
-                                        color: '#9a3412',
+                                        color: '#1d2321',
                                     }}>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '0.25rem' }}>
-                                            <span>📦 Cash on Delivery Breakdown</span>
+                                            <span><Package size={14} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />Cash on Delivery Breakdown</span>
                                             <span>Total: ₹{totalCodAmount.toFixed(2)}</span>
                                         </div>
                                         <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748b', fontSize: '0.75rem', marginBottom: '0.15rem' }}>
@@ -375,11 +380,11 @@ export default function CartDrawer() {
                                             <span>• COD Extra Charge:</span>
                                             <span>₹{codExtra.toFixed(2)}</span>
                                         </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ea580c', fontWeight: 700, paddingTop: '0.25rem', borderTop: '1px dashed #fdba74' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#008080', fontWeight: 800, paddingTop: '0.25rem', borderTop: '2px dashed #1d2321' }}>
                                             <span>• 20% Advance Online:</span>
                                             <span>₹{codAdvance.toFixed(2)}</span>
                                         </div>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#7c2d12', fontWeight: 700, marginTop: '0.15rem' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#1d2321', fontWeight: 800, marginTop: '0.15rem' }}>
                                             <span>• 80% Cash on Delivery:</span>
                                             <span>₹{codBalance.toFixed(2)}</span>
                                         </div>
@@ -394,14 +399,16 @@ export default function CartDrawer() {
                                         disabled={isMagicCheckoutLoading}
                                         style={{
                                             width: '100%',
-                                            marginTop: '0.25rem',
-                                            padding: '0.75rem 1rem',
-                                            backgroundColor: '#ffffff',
-                                            border: '2px solid #ef4444',
-                                            borderRadius: '8px',
-                                            color: '#ef4444',
-                                            fontWeight: 700,
-                                            fontSize: '0.88rem',
+                                            marginTop: '0.5rem',
+                                            padding: '0.8rem 1rem',
+                                            backgroundColor: '#fbf1dc',
+                                            border: '1px solid #e9e3d8',
+                                            borderRadius: '999px',
+                                            boxShadow: 'none',
+                                            color: '#1d2321',
+                                            fontFamily: 'var(--font-display)',
+                                            fontWeight: 800,
+                                            fontSize: '0.92rem',
                                             display: 'flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',

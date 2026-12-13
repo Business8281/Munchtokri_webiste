@@ -85,7 +85,7 @@ export default function AboutClient() {
             </section>
 
             {/* Growing Through Generations */}
-            <section className={styles.section} style={{ background: '#fdfdfd' }}>
+            <section className={styles.section} style={{ background: 'var(--teal-soft)', borderTop: 'var(--border)', borderBottom: 'var(--border)' }}>
                 <div className={styles.container}>
                     <div className={styles.flexLayout}>
                         <motion.div className={styles.textSide} {...fadeIn}>

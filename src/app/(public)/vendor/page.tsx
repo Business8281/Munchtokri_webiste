@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
+import { TrendingUp, Handshake, Truck, Store, PartyPopper } from 'lucide-react';
 import Button from '@/components/ui/Button/Button';
 import styles from './vendor.module.css';
 
@@ -94,25 +95,25 @@ export default function VendorPage() {
 
                             <div className={styles.infoGrid}>
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>📈</div>
+                                    <div className={styles.infoIcon}><TrendingUp size={22} strokeWidth={2.2} /></div>
                                     <h3>Expand Reach</h3>
                                     <p>Access our vast customer base across the country and grow your brand visibility.</p>
                                 </motion.div>
 
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>🤝</div>
+                                    <div className={styles.infoIcon}><Handshake size={22} strokeWidth={2.2} /></div>
                                     <h3>Fair Partnership</h3>
                                     <p>We believe in transparent pricing and mutually beneficial long-term relationships.</p>
                                 </motion.div>
 
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>🚚</div>
+                                    <div className={styles.infoIcon}><Truck size={22} strokeWidth={2.2} /></div>
                                     <h3>Logistics Support</h3>
                                     <p>Benefit from our established supply chain and delivery network to reach more homes.</p>
                                 </motion.div>
 
                                 <motion.div className={styles.infoCard} variants={fadeIn}>
-                                    <div className={styles.infoIcon}>🏢</div>
+                                    <div className={styles.infoIcon}><Store size={22} strokeWidth={2.2} /></div>
                                     <h3>Legacy Shop</h3>
                                     <p>Connect with our retail heritage in Malleswaram to validate your brand quality.</p>
                                 </motion.div>
@@ -124,7 +125,7 @@ export default function VendorPage() {
                             <div className={styles.formCard}>
                                 {formStatus === 'success' ? (
                                     <div className={styles.successCard}>
-                                        <div className={styles.successIcon}>🎉</div>
+                                        <div className={styles.successIcon}><PartyPopper size={40} strokeWidth={2} /></div>
                                         <div className={styles.successContent}>
                                             <h2>Details Sent!</h2>
                                             <p>

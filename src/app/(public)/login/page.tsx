@@ -7,7 +7,7 @@ import { signInWithPopup } from 'firebase/auth';
 import { doc, setDoc, Timestamp } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import { Toaster, toast } from 'react-hot-toast';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, Package } from 'lucide-react';
 import { auth, db, googleProvider } from '@/lib/firebase';
 import { syncUnifiedCustomerAccount } from '@/lib/customerSync';
 import Button from '@/components/ui/Button/Button';
@@ -117,7 +117,7 @@ function LoginContent() {
                         lineHeight: 1.45
                     }}>
                         <div style={{ fontWeight: 700, color: '#92400e', marginBottom: '0.25rem' }}>
-                            📦 Link Your Order {orderNumber ? `#${orderNumber}` : ''}
+                            <Package size={14} strokeWidth={2.4} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: '0.3rem' }} />Link Your Order {orderNumber ? `#${orderNumber}` : ''}
                         </div>
                         Please sign in with <strong>{targetEmail}</strong> so your recent order, live tracking, and tax invoice are available in your dashboard.
                     </div>
