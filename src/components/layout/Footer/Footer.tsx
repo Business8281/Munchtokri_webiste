@@ -118,7 +118,7 @@ const Footer = () => {
                 <div className={`${styles.container} ${styles.bottomContainer}`}>
                     <p>&copy; {new Date().getFullYear()} {settings?.storeName || 'Munch Tokri'} - Traditional Karnataka Snacks since 1961.</p>
                     <p className={styles.developer}>
-                        Developed by <span>Bipminds Tech</span>
+                        Developed by <a href="https://www.xrmarketing.in" target="_blank" rel="noopener noreferrer">XRMarketing LLP</a>
                     </p>
                 </div>
             </div>
